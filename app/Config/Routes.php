@@ -4,6 +4,7 @@ use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
+$routes->post('tema', 'Tema::cambiar');
 
 $routes->get('estado-db', static function () {
     $db = \Config\Database::connect();

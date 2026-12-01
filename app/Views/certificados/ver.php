@@ -17,7 +17,7 @@
     <article class="card stack-md">
         <header class="flex-between">
             <div class="flex-row">
-                <img src="<?= base_url('assets/logos/isotipo-black.png') ?>" alt="MateriaX" width="44" height="44">
+                <img src="<?= base_url('assets/logos/isotipo-black.png') ?>" alt="MateriaX" width="44" height="44" class="brand-isotipo">
                 <div>
                     <strong>MateriaX Pro</strong>
                     <div class="text-muted">Red Industrial Circular · Trazabilidad de Polímeros</div>

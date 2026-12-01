@@ -133,10 +133,11 @@ class RateLimitFilter implements FilterInterface
         }
 
         $cssBase = esc(rtrim(base_url(), '/'));
-        $html    = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        $mxTheme = (($_COOKIE['mx_theme'] ?? '') === 'dark') ? 'dark' : 'light';
+        $html    = '<!doctype html><html lang="es" data-theme="' . $mxTheme . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>Solicitud limitada (' . $statusCode . ') | MateriaX</title>'
-            . '<link rel="stylesheet" href="' . $cssBase . '/css/tokens.css?v=2">'
-            . '<link rel="stylesheet" href="' . $cssBase . '/css/materiax.css?v=3">'
+            . '<link rel="stylesheet" href="' . $cssBase . '/css/tokens.css?v=3">'
+            . '<link rel="stylesheet" href="' . $cssBase . '/css/materiax.css?v=4">'
             . '</head><body>'
             . '<header class="site-header"><div class="nav-container"><a href="' . esc(site_url('/')) . '" class="brand-link">Materia<span class="brand-accent">X</span></a></div></header>'
             . '<main class="main-wrapper"><div class="container-sm"><div class="card stack-md"><div class="card-body stack-md">'

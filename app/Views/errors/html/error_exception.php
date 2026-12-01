@@ -3,9 +3,10 @@ use CodeIgniter\HTTP\Header;
 use CodeIgniter\CodeIgniter;
 
 $errorId = uniqid('error', true);
+$mxTheme = (($_COOKIE['mx_theme'] ?? '') === 'dark') ? 'dark' : 'light';
 ?>
 <!doctype html>
-<html>
+<html lang="es" data-theme="<?= $mxTheme ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="robots" content="noindex">

@@ -39,6 +39,16 @@ Empresas de rotomoldeo, plantas de extrusión/inyección, talleres de impresión
 - `--color-warning`: `oklch(64% 0.14 75)` (Lotes en revisión / pendientes)
 - `--color-danger`: `oklch(50% 0.18 25)` (Alertas y bajas)
 
+### Dark Mode (`html[data-theme="dark"]`)
+- **Persistencia server-side (Zero-JS)**: Cookie HTTP `mx_theme` (`light` | `dark`) gestionada mediante `POST /tema` (`Tema::cambiar`) con protección CSRF y redirección interna segura, aplicada directamente en `<html data-theme="...">` en `header.php`, vistas de error standalone y respuestas `RateLimitFilter`.
+- **Superficies & Tinta**:
+  - `--color-paper`: `oklch(15.5% 0.012 225)` (Lienzo pizarra oscuro)
+  - `--color-paper-surface`: `oklch(19.5% 0.014 225)` (Tarjetas y barras)
+  - `--color-paper-2`: `oklch(23.5% 0.015 225)` (Superficies elevadas / inputs / encabezados de tabla)
+  - `--color-ink`: `oklch(94% 0.008 210)`, `--color-ink-2`: `oklch(76% 0.014 215)`, `--color-ink-muted`: `oklch(64% 0.014 215)`
+  - `--color-rule`: `oklch(31% 0.016 220)`, `--color-accent`: `oklch(68% 0.12 186)`, `--color-signal-cyan`: `oklch(72% 0.12 218)`
+- **Impresión (`@media print`)**: Restablece tokens claros automáticamente para emitir certificados y comprobantes sobre papel blanco sin inversión de isotipo.
+
 ## Typography
 - **Display**: `'Red Hat Display', sans-serif`, peso 700 / 800, estilo normal (no itálicas en encabezados).
 - **Body**: `'Red Hat Text', system-ui, sans-serif`, peso 400 / 500 / 600, `line-height: 1.6`.

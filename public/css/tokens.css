@@ -1,5 +1,6 @@
 /* Variables de diseño de MateriaX Pro */
 :root {
+  color-scheme: light;
   --color-paper: oklch(98.8% 0.006 195);
   --color-paper-2: oklch(96.5% 0.010 195);
   --color-paper-surface: oklch(100% 0 0);
@@ -51,6 +52,11 @@
   --color-danger-border: oklch(88% 0.09 25);
   --color-danger-text: oklch(38% 0.15 25);
 
+  --color-chat-own-bg: var(--color-accent);
+  --color-chat-own-ink: #ffffff;
+  --color-chat-own-meta: rgba(255, 255, 255, 0.84);
+  --color-table-row-hover: color-mix(in oklch, var(--color-accent) 3%, transparent);
+
   --font-display: 'Red Hat Display', system-ui, -apple-system, sans-serif;
   --font-body: 'Red Hat Text', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -92,4 +98,54 @@
   --dur-short: 180ms;
   --z-sticky: 100;
   --z-sticky-nav: 300;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-paper: oklch(15.5% 0.012 225);
+  --color-paper-2: oklch(23.5% 0.015 225);
+  --color-paper-surface: oklch(19.5% 0.014 225);
+  --color-ink: oklch(94% 0.008 210);
+  --color-ink-2: oklch(76% 0.014 215);
+  --color-ink-muted: oklch(64% 0.014 215);
+  --color-ink-3: var(--color-ink-muted);
+  --color-rule: oklch(31% 0.016 220);
+  --color-rule-subtle: oklch(26% 0.014 220);
+  --border-bright: oklch(40% 0.018 220);
+
+  --color-accent: oklch(68% 0.12 186);
+  --color-accent-hover: oklch(75% 0.12 186);
+  --color-accent-ink: oklch(14% 0.02 220);
+  --color-signal-cyan: oklch(72% 0.12 218);
+  --color-focus: oklch(72% 0.13 186);
+
+  --color-section-divider: var(--color-accent);
+  --color-section-divider-cyan: var(--color-signal-cyan);
+  --color-section-bg-alt: color-mix(in oklch, var(--color-accent) 7%, var(--color-paper-2));
+  --color-section-border-alt: color-mix(in oklch, var(--color-accent) 28%, var(--color-rule));
+
+  --color-success: oklch(68% 0.14 148);
+  --color-success-bg: oklch(23% 0.045 148);
+  --color-success-border: oklch(36% 0.08 148);
+  --color-success-text: oklch(84% 0.11 148);
+
+  --color-warning: oklch(76% 0.14 78);
+  --color-warning-bg: oklch(25% 0.045 75);
+  --color-warning-border: oklch(40% 0.09 75);
+  --color-warning-text: oklch(87% 0.11 80);
+
+  --color-danger: oklch(56% 0.18 25);
+  --color-danger-bg: oklch(23% 0.055 25);
+  --color-danger-border: oklch(38% 0.10 25);
+  --color-danger-text: oklch(82% 0.13 25);
+
+  --color-chat-own-bg: oklch(34% 0.08 188);
+  --color-chat-own-ink: oklch(96% 0.008 200);
+  --color-chat-own-meta: oklch(84% 0.02 195);
+  --color-table-row-hover: color-mix(in oklch, var(--color-accent) 7%, transparent);
+
+  --shadow-hairline: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 2px 6px 0 rgba(0, 0, 0, 0.38), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --shadow-overlay: 0 8px 20px -2px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
 }

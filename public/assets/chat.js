@@ -282,10 +282,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     notifyTabs({ type: 'new_message', ts: Date.now() });
                 } else if (status) {
                     status.textContent = data.message || 'Error al enviar';
-                    status.style.color = 'var(--color-danger)';
+                    status.style.color = 'var(--color-danger-text)';
                 }
             } catch {
-                if (status) { status.textContent = 'Error de conexión'; status.style.color = 'var(--color-danger)'; }
+                if (status) { status.textContent = 'Error de conexión'; status.style.color = 'var(--color-danger-text)'; }
             } finally {
                 if (btn) btn.disabled = false;
             }

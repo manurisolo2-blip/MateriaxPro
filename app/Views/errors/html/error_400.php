@@ -2,15 +2,16 @@
 $cssBase  = function_exists('base_url') ? rtrim(base_url(), '/') : '';
 $homeUrl  = function_exists('site_url') ? site_url('/') : '/';
 $loginUrl = function_exists('site_url') ? site_url('login') : '/login';
+$mxTheme  = (($_COOKIE['mx_theme'] ?? '') === 'dark') ? 'dark' : 'light';
 ?>
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="<?= $mxTheme ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solicitud inválida (400) | MateriaX</title>
-    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/tokens.css?v=2">
-    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/materiax.css?v=3">
+    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/tokens.css?v=3">
+    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/materiax.css?v=4">
     <style>
         body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--color-paper, #f5f9f9); color: var(--color-ink, #14222c); font-family: var(--font-body, system-ui, -apple-system, sans-serif); }
         .mx-err-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; }

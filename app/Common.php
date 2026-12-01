@@ -127,3 +127,19 @@ if (!function_exists('contar_mensajes_no_leidos')) {
         }
     }
 }
+
+if (!function_exists('current_theme')) {
+    function current_theme(): string
+    {
+        $raw = $_COOKIE['mx_theme'] ?? null;
+        if ($raw === null) {
+            try {
+                $raw = \Config\Services::request()->getCookie('mx_theme');
+            } catch (\Throwable) {
+                $raw = null;
+            }
+        }
+
+        return strtolower(trim((string) $raw)) === 'dark' ? 'dark' : 'light';
+    }
+}

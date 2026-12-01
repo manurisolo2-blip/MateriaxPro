@@ -192,3 +192,40 @@ td pre {
 .args {
     display: none;
 }
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --main-bg-color: #13191e;
+    --main-text-color: #c8d2da;
+    --dark-text-color: #f0f4f8;
+    --light-text-color: #d7e0e7;
+    --light-bg-color: #1d262d;
+    --dark-bg-color: #27323b;
+}
+html[data-theme="dark"] .environment {
+    color: #ffffff;
+}
+html[data-theme="dark"] .source {
+    background: #0d1216;
+    border: 1px solid #2b3842;
+}
+html[data-theme="dark"] .source .line .highlight {
+    background: #27323b;
+    color: #ffffff;
+}
+html[data-theme="dark"] .tabs a:link,
+html[data-theme="dark"] .tabs a:visited,
+html[data-theme="dark"] .tab-content {
+    border-color: #2f3d47;
+}
+html[data-theme="dark"] th {
+    border-bottom-color: #2f3d47;
+}
+html[data-theme="dark"] tr:hover td {
+    background: #232d35;
+}
+html[data-theme="dark"] .alert {
+    background: #172b36;
+    border-color: #27485a;
+    color: #9ed2ec;
+}
