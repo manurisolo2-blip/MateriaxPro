@@ -17,8 +17,12 @@ $errClass    = static fn (string $field): string => !empty($fieldErrors[$field])
             <p class="page-sub">Completá los datos reales de tu empresa o emprendimiento para operar en MateriaX. Todos los campos son obligatorios.</p>
         </div>
 
-        <form action="<?= site_url('register') ?>" method="POST" class="card-body stack-lg">
+        <form id="registerForm" action="<?= site_url('register') ?>" method="POST" class="card-body stack-lg" novalidate>
             <?= csrf_field() ?>
+            <div id="register-error-summary" class="alert alert-error" role="alert" aria-live="polite" hidden>
+                <strong>Revisá los datos marcados antes de enviar el registro:</strong>
+                <ul id="register-error-list"></ul>
+            </div>
             <div class="sr-only" aria-hidden="true">
                 <label for="website_url">Sitio web</label>
                 <input type="text" id="website_url" name="website_url" value="" tabindex="-1" autocomplete="off">
@@ -106,6 +110,11 @@ $errClass    = static fn (string $field): string => !empty($fieldErrors[$field])
                         <label for="password" class="form-label">Contraseña <span class="required-indicator">*</span></label>
                         <input type="password" id="password" name="password" class="form-control<?= $errClass('password') ?>" placeholder="Mínimo 8 caracteres" minlength="8" maxlength="100" autocomplete="new-password" required>
                         <span class="form-hint">Usá al menos 8 caracteres combinando letras y números.</span>
+                        <ul id="password-checklist" class="password-checklist" aria-live="polite">
+                            <li data-req="length">8+ caracteres</li>
+                            <li data-req="mix">Letra y número</li>
+                            <li data-req="match">Confirmación igual</li>
+                        </ul>
                         <?php if (!empty($fieldErrors['password'])): ?>
                             <span class="field-error"><?= esc($fieldErrors['password']) ?></span>
                         <?php endif; ?>
@@ -131,4 +140,4 @@ $errClass    = static fn (string $field): string => !empty($fieldErrors[$field])
     </div>
 </div>
 
-<?= view('templates/footer', ['pageScripts' => ['assets/localidades.js']], ['saveData' => false]) ?>
+<?= view('templates/footer', ['pageScripts' => ['assets/localidades.js', 'assets/register-validation.js']], ['saveData' => false]) ?>

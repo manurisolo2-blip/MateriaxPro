@@ -75,9 +75,17 @@ a:hover { color: var(--color-accent-hover); text-decoration: underline; }
 .form-textarea { min-height: 90px; resize: vertical; line-height: 1.45; }
 .form-control:focus, .form-select:focus, .form-textarea:focus { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .form-control.is-invalid, .form-select.is-invalid { border-color: var(--color-danger); }
+.form-control.is-invalid:focus, .form-select.is-invalid:focus { border-color: var(--color-danger); outline-color: var(--color-danger); }
+.form-control.is-valid, .form-select.is-valid { border-color: var(--color-success); }
 .form-control:disabled { background: var(--color-paper-2); color: var(--color-ink-muted); cursor: not-allowed; }
 .form-hint { display: block; margin-top: 0.3rem; font-size: 0.76rem; color: var(--color-ink-muted); }
 .field-error { display: block; margin-top: 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--color-danger-text); }
+.field-ok { display: block; margin-top: 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--color-success-text); }
+.password-checklist { display: flex; flex-wrap: wrap; gap: 0.45rem 0.9rem; list-style: none; margin: 0.45rem 0 0; padding: 0; font-size: 0.75rem; color: var(--color-ink-muted); }
+.password-checklist li { position: relative; padding-left: 0.9rem; }
+.password-checklist li::before { content: "•"; position: absolute; left: 0; color: var(--color-ink-muted); }
+.password-checklist li.is-met { color: var(--color-success-text); font-weight: 600; }
+.password-checklist li.is-met::before { content: "✓"; color: var(--color-success-text); }
 
 .register-card, .card:has(.city-combobox) { overflow: visible; }
 .register-section { border: 0; border-top: 1px solid var(--color-rule); padding: 1.15rem 0 0; margin: 0; }

@@ -77,7 +77,7 @@ abstract class BaseController extends Controller
 
         $rules = [
             'nombre'    => ['rules' => 'required|valid_razon_social', 'errors' => ['required' => 'La razón social o nombre de la empresa es obligatorio.']],
-            'cuit'      => ['rules' => $cuitChanged ? 'required|valid_cuit' : 'required|min_length[10]|max_length[20]', 'errors' => ['required' => 'El CUIT o CUIL es obligatorio.']],
+            'cuit'      => ['rules' => $cuitChanged ? 'required|valid_cuit|unique_cuit_empresa' : 'required|min_length[10]|max_length[20]', 'errors' => ['required' => 'El CUIT o CUIL es obligatorio.']],
             'telefono'  => ['rules' => $telChanged ? 'required|valid_telefono' : 'required|min_length[6]|max_length[30]', 'errors' => ['required' => 'El teléfono de contacto es obligatorio.']],
             'rubro'     => $isRegister
                 ? ['rules' => 'required|in_list[' . implode(',', self::RUBROS_INDUSTRIALES) . ']', 'errors' => ['required' => 'Seleccioná el rubro industrial principal.', 'in_list' => 'Seleccioná un rubro válido de la lista.']]

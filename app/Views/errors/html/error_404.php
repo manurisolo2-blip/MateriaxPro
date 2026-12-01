@@ -1,84 +1,48 @@
+<?php
+$cssBase = function_exists('base_url') ? rtrim(base_url(), '/') : '';
+$homeUrl = function_exists('site_url') ? site_url('/') : '/';
+$mktUrl  = function_exists('site_url') ? site_url('productos') : '/productos';
+?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="utf-8">
-    <title><?= lang('Errors.pageNotFound') ?></title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Página no encontrada (404) | MateriaX</title>
+    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/tokens.css?v=2">
+    <link rel="stylesheet" href="<?= htmlspecialchars($cssBase, ENT_QUOTES, 'UTF-8') ?>/css/materiax.css?v=3">
     <style>
-        div.logo {
-            height: 200px;
-            width: 155px;
-            display: inline-block;
-            opacity: 0.08;
-            position: absolute;
-            top: 2rem;
-            left: 50%;
-            margin-left: -73px;
-        }
-        body {
-            height: 100%;
-            background: #fafafa;
-            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-            color: #777;
-            font-weight: 300;
-        }
-        h1 {
-            font-weight: lighter;
-            letter-spacing: normal;
-            font-size: 3rem;
-            margin-top: 0;
-            margin-bottom: 0;
-            color: #222;
-        }
-        .wrap {
-            max-width: 1024px;
-            margin: 5rem auto;
-            padding: 2rem;
-            background: #fff;
-            text-align: center;
-            border: 1px solid #efefef;
-            border-radius: 0.5rem;
-            position: relative;
-        }
-        pre {
-            white-space: normal;
-            margin-top: 1.5rem;
-        }
-        code {
-            background: #fafafa;
-            border: 1px solid #efefef;
-            padding: 0.5rem 1rem;
-            border-radius: 5px;
-            display: block;
-        }
-        p {
-            margin-top: 1.5rem;
-        }
-        .footer {
-            margin-top: 2rem;
-            border-top: 1px solid #efefef;
-            padding: 1em 2em 0 2em;
-            font-size: 85%;
-            color: #999;
-        }
-        a:active,
-        a:link,
-        a:visited {
-            color: #dd4814;
-        }
+        body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--color-paper, #f5f9f9); color: var(--color-ink, #14222c); font-family: var(--font-body, system-ui, -apple-system, sans-serif); }
+        .mx-err-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; }
+        .mx-err-card { width: 100%; max-width: 560px; background: var(--color-paper-surface, #fff); border: 1px solid var(--color-rule, #dce5e7); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow-card, 0 1px 3px rgba(15, 23, 42, 0.06)); padding: 2rem; }
+        .mx-err-code { display: inline-block; font-family: var(--font-mono, monospace); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; padding: 0.25rem 0.6rem; border-radius: 4px; background: var(--color-danger-bg, #fdf1f0); color: var(--color-danger-text, #8c231a); border: 1px solid var(--color-danger-border, #f3c4bf); margin-bottom: 1rem; }
+        .mx-err-title { margin: 0 0 0.65rem; font-size: 1.55rem; line-height: 1.2; font-weight: 700; color: var(--color-ink, #14222c); }
+        .mx-err-desc { margin: 0 0 1.5rem; font-size: 0.95rem; line-height: 1.55; color: var(--color-ink-2, #4a5a66); }
+        .mx-err-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     </style>
 </head>
 <body>
-    <div class="wrap">
-        <h1>404</h1>
-
-        <p>
-            <?php if (ENVIRONMENT !== 'production') : ?>
-                <?= nl2br(esc($message)) ?>
-            <?php else : ?>
-                <?= lang('Errors.sorryCannotFind') ?>
-            <?php endif; ?>
-        </p>
-    </div>
+    <header class="site-header">
+        <div class="nav-container">
+            <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>" class="brand-link">Materia<span class="brand-accent">X</span></a>
+        </div>
+    </header>
+    <main class="mx-err-main">
+        <section class="mx-err-card">
+            <span class="mx-err-code">ERROR 404</span>
+            <h1 class="mx-err-title">No encontramos la página que buscás</h1>
+            <p class="mx-err-desc">
+                <?php if (defined('ENVIRONMENT') && ENVIRONMENT !== 'production' && !empty($message)): ?>
+                    <?= nl2br(htmlspecialchars((string) $message, ENT_QUOTES, 'UTF-8')) ?>
+                <?php else: ?>
+                    El enlace puede haber expirado o la dirección ingresada no corresponde a una sección activa de MateriaX.
+                <?php endif; ?>
+            </p>
+            <div class="mx-err-actions">
+                <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primary">Volver al inicio</a>
+                <a href="<?= htmlspecialchars($mktUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary">Explorar mercado</a>
+            </div>
+        </section>
+    </main>
 </body>
 </html>

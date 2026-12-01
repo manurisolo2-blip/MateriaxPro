@@ -72,8 +72,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const selectCity = (cityName) => {
             ciudadInput.value = cityName;
+            ciudadInput.dataset.cityValid = '1';
             ciudadInput.setCustomValidity('');
             closeListbox();
+            ciudadInput.dispatchEvent(new Event('input', { bubbles: true }));
+            ciudadInput.dispatchEvent(new Event('change', { bubbles: true }));
         };
 
         const renderListbox = (showAll = false) => {
@@ -127,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const prov = provSelect.value.trim();
             const val  = ciudadInput.value.trim();
             if (!prov || !val) {
+                ciudadInput.dataset.cityValid = val === '' ? '0' : '1';
                 ciudadInput.setCustomValidity('');
                 return true;
             }
@@ -134,9 +138,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const exact = list.find((item) => item.fold === foldText(val));
             if (exact) {
                 if (autoFixCase) ciudadInput.value = exact.name;
+                ciudadInput.dataset.cityValid = '1';
                 ciudadInput.setCustomValidity('');
                 return true;
             }
+            ciudadInput.dataset.cityValid = '0';
             ciudadInput.setCustomValidity(`Elegí una localidad válida de ${prov} desde la lista.`);
             return false;
         };
@@ -149,10 +155,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!prov || !list.length) {
                 ciudadInput.value = '';
                 ciudadInput.disabled = true;
+                ciudadInput.dataset.cityValid = '0';
                 ciudadInput.placeholder = 'Primero elegí una provincia';
                 ciudadInput.setCustomValidity('');
                 if (toggleBtn) toggleBtn.disabled = true;
                 if (hintEl) hintEl.textContent = 'Seleccioná primero tu provincia para ver las localidades disponibles.';
+                ciudadInput.dispatchEvent(new Event('change', { bubbles: true }));
                 return;
             }
 
@@ -167,7 +175,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!stillValid) {
                     ciudadInput.value = '';
                 }
+                ciudadInput.dataset.cityValid = stillValid ? '1' : '0';
                 ciudadInput.setCustomValidity('');
+                ciudadInput.dispatchEvent(new Event('change', { bubbles: true }));
             } else if (ciudadInput.value.trim() !== '') {
                 validateCity(true);
             }

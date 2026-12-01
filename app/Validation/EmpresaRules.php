@@ -23,6 +23,50 @@ class EmpresaRules
         '333333', '444444', '555555', '666666', '777777', '888888', '999999',
     ];
 
+    private const BLOCKED_PLACEHOLDER_WORDS = [
+        'test', 'prueba', 'pruebas', 'ejemplo', 'fake', 'falso', 'falsa',
+        'asdf', 'asdfg', 'asdfgh', 'qwer', 'qwerty', 'zxcv', 'zxcvb',
+        'ninguno', 'ninguna', 'sin datos', 'nada', 'hola', 'pepito', 'fulano',
+        'empresa', 'mi empresa', 'mi casa', 'calle falsa', 'direccion',
+        'domicilio', 'lorem', 'ipsum', 'xxx', 'xxxx', 'abcd', 'abcde', 'jaja', 'jajaja',
+    ];
+
+    private const DISPOSABLE_EMAIL_DOMAINS = [
+        'mailinator.com', 'yopmail.com', 'yopmail.fr', 'yopmail.net',
+        'guerrillamail.com', 'guerrillamail.org', '10minutemail.com',
+        'tempmail.com', 'temp-mail.org', 'throwawaymail.com', 'sharklasers.com',
+        'trashmail.com', 'fakeinbox.com', 'dispostable.com', 'getnada.com',
+        'maildrop.cc', 'example.com', 'example.org', 'example.net',
+        'test.com', 'test.org', 'invalid.com', 'fake.com', 'asd.com',
+        'aaa.com', 'correo.com',
+    ];
+
+    private const SHORT_ALLOWED_WORDS = [
+        'sa', 'srl', 'sas', 'sh', 'sc', 'sca', 'saic', 'saci', 'km', 'sn',
+        'lt', 'mz', 'av', 'bv', 'bvd', 'gral', 'pte', 'dr', 'ing', 'sta',
+        'sto', 'pje', 'nro', 'pb', 'dto', 'dpto', 'of', 'loc', 'int', 'ext',
+        'ind', 'nac', 'prov', 'sur', 'norte', 'este', 'oeste', 'del', 'las',
+        'los', 'con', 'por', 'sin', 'iii', 'ii', 'iv',
+    ];
+
+    private static function containsKeyboardGibberish(string $folded): bool
+    {
+        $compact = preg_replace('/[^a-z0-9]/', '', $folded) ?? '';
+        if (preg_match('/(asdf|qwer|zxcv|hjkl|uiop|fghj)/', $compact)) {
+            return true;
+        }
+
+        $words = preg_split('/\s+/', $folded, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($words as $w) {
+            $letters = preg_replace('/[^a-z]/', '', $w) ?? '';
+            if (strlen($letters) >= 5 && !in_array($letters, self::SHORT_ALLOWED_WORDS, true) && !preg_match('/[aeiou]/', $letters)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function normalizeWhitespace(string $value): string
     {
         return preg_replace('/\s+/u', ' ', trim($value)) ?? trim($value);
@@ -65,6 +109,39 @@ class EmpresaRules
         $lettersOnly = mb_strtolower(implode('', $matches[0]), 'UTF-8');
         if (count(array_unique(preg_split('//u', $lettersOnly, -1, PREG_SPLIT_NO_EMPTY) ?: [])) < 2) {
             $error = 'Ingresá una razón social válida (no repitas una misma letra).';
+            return false;
+        }
+
+        $folded = LocalidadModel::foldText($v);
+        if (in_array($folded, self::BLOCKED_PLACEHOLDER_WORDS, true) || self::containsKeyboardGibberish($folded)) {
+            $error = 'Ingresá la razón social o nombre comercial real de tu empresa, no texto de prueba.';
+            return false;
+        }
+
+        return true;
+    }
+
+    public function unique_cuit_empresa(mixed $value, ?string &$error = null): bool
+    {
+        $digits    = preg_replace('/\D/', '', (string) $value) ?? '';
+        $formatted = self::formatCuit((string) $value);
+        if (strlen($digits) !== 11) {
+            return true;
+        }
+
+        $userModel = new \App\Models\UserModel(\Config\Database::connect('default'));
+        $sessionId = (int) (session()->get('user_id') ?? 0);
+
+        $builder = $userModel->groupStart()
+            ->where('cuit', $formatted)
+            ->orWhere('cuit', $digits)
+            ->groupEnd();
+        if ($sessionId > 0) {
+            $builder->where('id !=', $sessionId);
+        }
+
+        if ($builder->first() !== null) {
+            $error = 'Este CUIT/CUIL ya se encuentra registrado en MateriaX.';
             return false;
         }
 
@@ -147,6 +224,10 @@ class EmpresaRules
                 $error = 'Ingresá un teléfono argentino completo con código de área (10 dígitos sin el 0, ej: 3571 421500 o +54 9 351 5551234).';
                 return false;
             }
+            if (!preg_match('/^(11|2\d|3\d)/', $sig)) {
+                $error = 'El código de área argentino no es válido (debe comenzar con 11, 2xx o 3xx, ej: 3571 421500 o +54 9 351 5551234).';
+                return false;
+            }
         }
 
         if (count(array_unique(str_split($sig))) < 3) {
@@ -191,6 +272,23 @@ class EmpresaRules
             return false;
         }
 
+        $folded = LocalidadModel::foldText($v);
+        if (
+            in_array($folded, self::BLOCKED_PLACEHOLDER_WORDS, true)
+            || str_contains($folded, 'calle falsa')
+            || self::containsKeyboardGibberish($folded)
+        ) {
+            $error = 'Ingresá un domicilio real de calle, ruta o parque industrial.';
+            return false;
+        }
+
+        $hasNumber = preg_match('/\d/', $v) === 1;
+        $hasRef    = preg_match('/\b(s\/n|sin\s*n[uú]mero|parque\s+industrial|zona\s+industrial|pol[ií]gono|ruta|camino|acceso|predio|lote|manzana|km)\b/iu', $v) === 1;
+        if (!$hasNumber && !$hasRef) {
+            $error = 'Indicá calle y altura (ej: Av. Savio 1420) o referencia real (Ruta, Parque Industrial, s/n).';
+            return false;
+        }
+
         return true;
     }
 
@@ -202,10 +300,37 @@ class EmpresaRules
             return false;
         }
         [$local, $domain] = explode('@', $v, 2);
-        if (strlen($local) < 2 || !preg_match('/^[a-z0-9.-]{2,}\.[a-z]{2,12}$/', $domain)) {
+        if (
+            strlen($local) < 2
+            || str_contains($domain, '..')
+            || str_starts_with($domain, '-')
+            || str_ends_with($domain, '-')
+            || !preg_match('/^[a-z0-9.-]{2,}\.[a-z]{2,12}$/', $domain)
+        ) {
             $error = 'El dominio del correo electrónico debe incluir una extensión real (ej: .com, .com.ar).';
             return false;
         }
+
+        $domainHost = explode('.', $domain)[0] ?? '';
+        if (strlen($local) <= 4 && $local === $domainHost) {
+            $error = 'Ingresá un correo electrónico real de contacto.';
+            return false;
+        }
+
+        foreach (self::DISPOSABLE_EMAIL_DOMAINS as $blocked) {
+            if ($domain === $blocked || str_ends_with($domain, '.' . $blocked)) {
+                $error = 'No se admiten correos temporales ni dominios ficticios.';
+                return false;
+            }
+        }
+
+        if (ENVIRONMENT !== 'testing' && function_exists('checkdnsrr')) {
+            if (!@checkdnsrr($domain, 'MX') && !@checkdnsrr($domain, 'A')) {
+                $error = 'El dominio del correo electrónico no existe o no puede recibir correos.';
+                return false;
+            }
+        }
+
         return true;
     }
 

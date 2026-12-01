@@ -39,28 +39,49 @@ final class RegistrationValidationTest extends CIUnitTestCase
 
         // Teléfonos válidos e inválidos
         $this->assertTrue($rules->valid_telefono('3571 421500'));
+        $this->assertTrue($rules->valid_telefono('11 4567 8901'));
         $this->assertTrue($rules->valid_telefono('+54 9 351 5551234'));
         $this->assertTrue($rules->valid_telefono('(03571) 435390'));
         $this->assertFalse($rules->valid_telefono('123456'));
         $this->assertFalse($rules->valid_telefono('1111111111'));
         $this->assertFalse($rules->valid_telefono('3571-123456'));
         $this->assertFalse($rules->valid_telefono('3571-000000'));
+        $this->assertFalse($rules->valid_telefono('5551234567'));
+        $this->assertFalse($rules->valid_telefono('9981234567'));
         $this->assertFalse($rules->valid_telefono('abc3571421500'));
 
         // Razón social y domicilio
         $this->assertTrue($rules->valid_razon_social('Industrias Plásticas Río III S.A.'));
         $this->assertFalse($rules->valid_razon_social('111111'));
         $this->assertFalse($rules->valid_razon_social('aaaaaa'));
+        $this->assertFalse($rules->valid_razon_social('asdfgh'));
+        $this->assertFalse($rules->valid_razon_social('qwerty'));
+        $this->assertFalse($rules->valid_razon_social('test'));
+        $this->assertFalse($rules->valid_razon_social('bcdfghjk'));
+
         $this->assertTrue($rules->valid_direccion('Av. Savio 1420'));
+        $this->assertTrue($rules->valid_direccion('Ruta 36 Km 115'));
+        $this->assertTrue($rules->valid_direccion('Parque Industrial Norte Lote 4'));
         $this->assertFalse($rules->valid_direccion('aaa'));
         $this->assertFalse($rules->valid_direccion('123456'));
+        $this->assertFalse($rules->valid_direccion('mi casa'));
+        $this->assertFalse($rules->valid_direccion('calle falsa 123'));
+        $this->assertFalse($rules->valid_direccion('asdfgh'));
 
         // Email y contraseña fuerte
         $this->assertTrue($rules->valid_email_corporativo('compras@polimeros.com.ar'));
         $this->assertFalse($rules->valid_email_corporativo('admin@localhost'));
+        $this->assertFalse($rules->valid_email_corporativo('user@mailinator.com'));
+        $this->assertFalse($rules->valid_email_corporativo('prueba@yopmail.com'));
+        $this->assertFalse($rules->valid_email_corporativo('test@example.com'));
         $this->assertTrue($rules->valid_password_fuerte('Plastico2026'));
         $this->assertFalse($rules->valid_password_fuerte('12345678'));
         $this->assertFalse($rules->valid_password_fuerte('abcdefgh'));
+
+        // Unicidad de CUIT en base de datos
+        $this->assertFalse($rules->unique_cuit_empresa('30-50284912-8'));
+        $this->assertFalse($rules->unique_cuit_empresa('30502849128'));
+        $this->assertTrue($rules->unique_cuit_empresa('30-70308853-4'));
     }
 
     public function testLocalidadModelFiltersJunkAndResolvesProvinceCity(): void
@@ -95,11 +116,27 @@ final class RegistrationValidationTest extends CIUnitTestCase
             'selectedCiudad'    => '',
         ]);
         $this->assertStringContainsString('localidades.js', $regHtml);
+        $this->assertStringContainsString('register-validation.js', $regHtml);
+        $this->assertStringContainsString('novalidate', $regHtml);
+        $this->assertStringContainsString('register-error-summary', $regHtml);
         $this->assertStringNotContainsString('site-footer', $regHtml);
 
         $welcomeHtml = view('welcome_message', ['pageTitle' => 'MateriaX']);
         $this->assertStringNotContainsStringIgnoringCase('<script', $welcomeHtml);
         $this->assertStringNotContainsString('site-footer', $welcomeHtml);
+
+        foreach ([
+            ['errors/html/error_404', ['message' => ''], 'ERROR 404'],
+            ['errors/html/error_400', ['message' => ''], 'ERROR 400'],
+            ['errors/html/production', [], 'ERROR 500'],
+        ] as [$errView, $data, $expectedBadge]) {
+            $errHtml = view($errView, $data);
+            $this->assertStringContainsString('Materia', $errHtml);
+            $this->assertStringContainsString($expectedBadge, $errHtml);
+            $this->assertStringNotContainsStringIgnoringCase('<script', $errHtml);
+            $this->assertStringNotContainsString('Sorry!', $errHtml);
+            $this->assertStringNotContainsString('Whoops!', $errHtml);
+        }
     }
 
     protected function tearDown(): void

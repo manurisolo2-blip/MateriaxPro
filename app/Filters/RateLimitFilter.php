@@ -132,12 +132,19 @@ class RateLimitFilter implements FilterInterface
             return $response->setJSON($payload);
         }
 
-        $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Solicitud limitada</title></head>'
-            . '<body style="font-family:system-ui,sans-serif;max-width:560px;margin:4rem auto;padding:1.5rem;">'
-            . '<h1>Acceso temporalmente limitado (' . $statusCode . ')</h1>'
-            . '<p>' . esc($message) . '</p>'
-            . '<p><a href="' . esc(site_url('/')) . '">Volver al inicio</a></p>'
-            . '</body></html>';
+        $cssBase = esc(rtrim(base_url(), '/'));
+        $html    = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>Solicitud limitada (' . $statusCode . ') | MateriaX</title>'
+            . '<link rel="stylesheet" href="' . $cssBase . '/css/tokens.css?v=2">'
+            . '<link rel="stylesheet" href="' . $cssBase . '/css/materiax.css?v=3">'
+            . '</head><body>'
+            . '<header class="site-header"><div class="nav-container"><a href="' . esc(site_url('/')) . '" class="brand-link">Materia<span class="brand-accent">X</span></a></div></header>'
+            . '<main class="main-wrapper"><div class="container-sm"><div class="card stack-md"><div class="card-body stack-md">'
+            . '<span class="badge badge-warning">HTTP ' . $statusCode . '</span>'
+            . '<h1 class="page-title">Acceso temporalmente limitado</h1>'
+            . '<p class="text-sec">' . esc($message) . '</p>'
+            . '<div><a href="' . esc(site_url('/')) . '" class="btn btn-primary">Volver al inicio</a></div>'
+            . '</div></div></div></main></body></html>';
 
         return $response->setHeader('Content-Type', 'text/html; charset=UTF-8')->setBody($html);
     }
