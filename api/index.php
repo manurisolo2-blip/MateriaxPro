@@ -18,6 +18,15 @@ $setEnv = static function (string $key, string $val): void {
 $_SERVER['DOCUMENT_ROOT'] = realpath(__DIR__ . '/../public');
 $_SERVER['SCRIPT_NAME']   = '/index.php';
 
+// Vercel termina TLS en el edge y reenvía al PHP built-in server por HTTP interno con X-Forwarded-Proto: https
+if (
+    strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+    || (string) ($_SERVER['HTTP_X_FORWARDED_PORT'] ?? '') === '443'
+) {
+    $_SERVER['HTTPS']       = 'on';
+    $_SERVER['SERVER_PORT'] = '443';
+}
+
 $tmp       = sys_get_temp_dir();
 $targetDir = rtrim((!empty($tmp) && is_dir($tmp)) ? $tmp : '/tmp', '\\/') . DIRECTORY_SEPARATOR . 'materiax_writable';
 foreach (['', 'cache', 'logs', 'session', 'uploads', 'debugbar'] as $sub) {
