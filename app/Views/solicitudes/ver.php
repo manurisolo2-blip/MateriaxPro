@@ -84,6 +84,43 @@ $backUrl = !empty($esVendedor) ? site_url('solicitudes/recibidas') : site_url('s
     </div>
 
     <div class="card stack-sm">
+        <div class="flex-between">
+            <h2>Pago con Mercado Pago</h2>
+            <?php if (!empty($ultimoPago)): ?>
+                <span class="badge <?= badge_pago_class($ultimoPago['estado'] ?? '') ?>"><?= esc(label_pago_estado($ultimoPago['estado'] ?? '')) ?></span>
+            <?php endif; ?>
+        </div>
+        <?php if (!empty($ultimoPago)): ?>
+            <p>
+                <strong>Comprobante:</strong> <span class="text-mono"><?= esc($ultimoPago['codigo_pago']) ?></span>
+                · <strong>Monto:</strong> <span class="text-mono"><?= format_precio($ultimoPago['monto']) ?></span>
+                <?php if (!empty($ultimoPago['mp_payment_id'])): ?>
+                    · <strong>ID MP:</strong> <span class="text-mono"><?= esc($ultimoPago['mp_payment_id']) ?></span>
+                <?php endif; ?>
+            </p>
+            <div class="flex-row">
+                <a href="<?= site_url('pagos/ver/' . $ultimoPago['id']) ?>" class="btn btn-secondary btn-sm">Ver Comprobante de Pago</a>
+                <?php if (!empty($esComprador) && $ultimoPago['estado'] !== 'aprobado' && in_array($estado, ['solicitada', 'aprobada'], true)): ?>
+                    <form action="<?= site_url('pagos/iniciar/' . $tx['id']) ?>" method="POST">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-primary btn-sm">Pagar con Mercado Pago</button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php elseif (!empty($esComprador) && in_array($estado, ['solicitada', 'aprobada'], true)): ?>
+            <p class="text-sec">Aboná el monto total de esta operación (<?= format_precio($tx['monto_total']) ?>) de forma segura a través del checkout de Mercado Pago.</p>
+            <div>
+                <form action="<?= site_url('pagos/iniciar/' . $tx['id']) ?>" method="POST">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-primary">Pagar con Mercado Pago</button>
+                </form>
+            </div>
+        <?php else: ?>
+            <p class="text-muted">Todavía no se registraron pagos para esta operación.</p>
+        <?php endif; ?>
+    </div>
+
+    <div class="card stack-sm">
         <h2>Logística y Acuerdo</h2>
         <p><strong>Modalidad de Retiro:</strong> <?= esc(label_modalidad_retiro($tx['modalidad_retiro'] ?? '')) ?></p>
         <p><strong>Fecha de Acuerdo:</strong> <?= !empty($tx['fecha_acuerdo']) ? date('d/m/Y H:i', strtotime($tx['fecha_acuerdo'])) : 'Pendiente de confirmación' ?></p>

@@ -53,9 +53,11 @@ class LocalidadModel extends Model
             return self::$todasCache;
         }
         try {
-            $res = \Config\Database::connect()->table('localidades l')
-                ->select('l.id, l.id_privincia, l.localidad, p.provincia')
-                ->join('provincias p', 'p.id = l.id_privincia', 'left')
+            $db    = \Config\Database::connect();
+            $fkCol = $db->fieldExists('provincia_id', 'localidades') ? 'provincia_id' : 'id_privincia';
+            $res   = $db->table('localidades l')
+                ->select("l.id, l.{$fkCol} as provincia_id, l.{$fkCol} as id_privincia, l.localidad, p.provincia")
+                ->join('provincias p', "p.id = l.{$fkCol}", 'left')
                 ->orderBy('l.localidad', 'ASC')
                 ->get()->getResultArray();
             if (!empty($res)) {
@@ -84,6 +86,12 @@ class LocalidadModel extends Model
 
     public function resolverEnProvincia(string $provincia, string $ciudad): ?array
     {
+        $row = $this->resolverRegistroEnProvincia($provincia, $ciudad);
+        return $row === null ? null : ['provincia' => $row['provincia'], 'ciudad' => $row['ciudad']];
+    }
+
+    public function resolverRegistroEnProvincia(string $provincia, string $ciudad): ?array
+    {
         $provCanonical = $this->provinciaExiste($provincia);
         $targetCiudad  = self::foldText($ciudad);
         if ($provCanonical === null || $targetCiudad === '') {
@@ -96,7 +104,12 @@ class LocalidadModel extends Model
             }
             $locNombre = (string) ($loc['localidad'] ?? '');
             if (self::foldText($locNombre) === $targetCiudad) {
-                return ['provincia' => $provCanonical, 'ciudad' => $locNombre];
+                return [
+                    'id'           => (int) ($loc['id'] ?? 0),
+                    'provincia_id' => (int) ($loc['provincia_id'] ?? $loc['id_privincia'] ?? 0),
+                    'provincia'    => $provCanonical,
+                    'ciudad'       => $locNombre,
+                ];
             }
         }
         return null;
@@ -136,9 +149,12 @@ class LocalidadModel extends Model
                 continue;
             }
             $seen[$key]       = true;
-            $r['localidad']   = $loc;
-            $r['provincia']   = $prov;
-            $clean[]          = $r;
+            $r['localidad']    = $loc;
+            $r['provincia']    = $prov;
+            $provId            = (int) ($r['provincia_id'] ?? $r['id_privincia'] ?? 0);
+            $r['provincia_id'] = $provId;
+            $r['id_privincia'] = $provId;
+            $clean[]           = $r;
         }
         return $clean;
     }
@@ -168,6 +184,7 @@ class LocalidadModel extends Model
                 $pId           = (int) $m[2];
                 $localidades[] = [
                     'id'           => (int) $m[1],
+                    'provincia_id' => $pId,
                     'id_privincia' => $pId,
                     'localidad'    => $m[3],
                     'provincia'    => $provMap[$pId] ?? '',

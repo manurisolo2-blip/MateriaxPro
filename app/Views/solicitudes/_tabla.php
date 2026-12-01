@@ -24,6 +24,7 @@
                         <?php
                         $parteNombre = $recibidas ? ($s['comprador_nombre'] ?? '') : ($s['vendedor_nombre'] ?? '');
                         $parteCuit   = $recibidas ? ($s['comprador_cuit'] ?? 'N/D') : ($s['vendedor_cuit'] ?? 'N/D');
+                        $pagoTrx     = $mapaPagos[$s['id']] ?? null;
                         ?>
                         <tr>
                             <td><a href="<?= site_url('solicitudes/ver/' . $s['id']) ?>"><strong><?= esc($s['codigo_operacion']) ?></strong></a></td>
@@ -41,10 +42,21 @@
                                 <div class="text-muted"><?= format_precio($s['precio_unitario_pactado']) ?>/kg</div>
                             </td>
                             <td class="text-sec"><?= label_modalidad_retiro($s['modalidad_retiro']) ?></td>
-                            <td><span class="badge <?= badge_transaccion_class($s['estado']) ?>"><?= label_transaccion_estado($s['estado']) ?></span></td>
+                            <td>
+                                <span class="badge <?= badge_transaccion_class($s['estado']) ?>"><?= label_transaccion_estado($s['estado']) ?></span>
+                                <?php if ($pagoTrx): ?>
+                                    <div style="margin-top:0.25rem;"><span class="badge <?= badge_pago_class($pagoTrx['estado']) ?>"><?= esc(label_pago_estado($pagoTrx['estado'])) ?></span></div>
+                                <?php endif; ?>
+                            </td>
                             <td class="text-sec"><?= date('d/m/Y H:i', strtotime($s['fecha_solicitud'])) ?></td>
                             <td style="text-align:right;white-space:nowrap;">
                                 <a href="<?= site_url('solicitudes/ver/' . $s['id']) ?>" class="btn btn-secondary btn-sm">Ver</a>
+                                <?php if (!$recibidas && in_array($s['estado'], ['solicitada', 'aprobada'], true) && ($pagoTrx['estado'] ?? '') !== 'aprobado'): ?>
+                                    <form action="<?= site_url('pagos/iniciar/' . $s['id']) ?>" method="POST" style="display:inline;">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-primary btn-sm">Pagar</button>
+                                    </form>
+                                <?php endif; ?>
                                 <?php if ($s['estado'] === 'solicitada'): ?>
                                     <?php if ($recibidas): ?>
                                         <form action="<?= site_url('solicitudes/responder/' . $s['id']) ?>" method="POST" style="display:inline;">

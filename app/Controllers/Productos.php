@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\{MensajeModel, PlantaModel, ProductoModel};
+use App\Models\{AuditoriaLoteModel, CategoriaPolimeroModel, MensajeModel, PlantaModel, ProductoModel};
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -14,8 +14,8 @@ class Productos extends BaseController
     protected array $rules = [
         'nombre'          => 'required|min_length[3]|max_length[150]',
         'tipo_polimero'   => 'required|max_length[50]',
-        'cantidad_kg'     => 'required|numeric|greater_than[0]',
-        'precio_unitario' => 'required|numeric|greater_than_equal_to[0]',
+        'cantidad_kg'     => 'required|numeric|greater_than[0]|less_than_equal_to[10000000]',
+        'precio_unitario' => 'required|numeric|greater_than_equal_to[0]|less_than_equal_to[100000000]',
         'ubicacion'       => 'required|min_length[2]|max_length[100]',
         'estado'          => 'required|in_list[Disponible,Reservado,Vendido]',
         'planta_id'       => 'permit_empty|is_natural_no_zero',
@@ -33,8 +33,8 @@ class Productos extends BaseController
 
     public function index()
     {
-        $tipoPolimero = $this->request->getGet('polimero');
-        $busqueda     = $this->request->getGet('q');
+        $tipoPolimero = mb_substr(trim((string) $this->request->getGet('polimero')), 0, 50);
+        $busqueda     = mb_substr(trim((string) $this->request->getGet('q')), 0, 100);
 
         $b = $this->getProductoModel()->select(
             'productos.*, usuarios.nombre as empresa_nombre, usuarios.email as empresa_email,
@@ -43,10 +43,10 @@ class Productos extends BaseController
             ->join('usuarios', 'usuarios.id = productos.user_id', 'left')
             ->join('plantas_industriales', 'plantas_industriales.id = productos.planta_id', 'left');
 
-        if (!empty($tipoPolimero)) {
+        if ($tipoPolimero !== '') {
             $b->where('productos.tipo_polimero', $tipoPolimero);
         }
-        if (!empty($busqueda)) {
+        if ($busqueda !== '') {
             $b->groupStart()
                 ->like('productos.nombre', $busqueda)
                 ->orLike('productos.descripcion', $busqueda)
@@ -56,9 +56,17 @@ class Productos extends BaseController
 
         return view('productos/index', [
             'pageTitle'    => 'Inventario de Polímeros Industriales | MateriaX',
-            'productos'    => $b->orderBy('productos.created_at', 'DESC')->findAll(),
+            'productos'    => $b->orderBy('productos.created_at', 'DESC')->findAll(200),
             'filtroActual' => $tipoPolimero,
             'busqueda'     => $busqueda,
+        ]);
+    }
+
+    public function categorias()
+    {
+        return view('productos/categorias', [
+            'pageTitle'  => 'Catálogo Técnico de Polímeros SPI | MateriaX',
+            'categorias' => (new CategoriaPolimeroModel())->getActivas(),
         ]);
     }
 
@@ -79,16 +87,30 @@ class Productos extends BaseController
         $data            = $this->getFormData();
         $data['user_id'] = $this->userId();
 
-        if (!$this->getProductoModel()->insert($data)) {
+        if ($data['planta_id'] !== null && !$this->isAdmin() && !$this->getPlantaModel()->perteneceAEmpresa((int) $data['planta_id'], $this->userId())) {
+            return redirect()->back()->withInput()->with('error', 'La planta industrial seleccionada no pertenece a tu empresa.');
+        }
+
+        $nuevoId = $this->getProductoModel()->insert($data);
+        if (!$nuevoId) {
             return redirect()->back()->withInput()->with('error', 'Ocurrió un error al registrar el lote de material.');
         }
+
+        (new AuditoriaLoteModel())->registrarCambio(
+            (int) $nuevoId,
+            $this->userId(),
+            'Nuevo',
+            (string) $data['estado'],
+            'Publicación inicial del lote',
+            $this->request->getIPAddress()
+        );
 
         return redirect()->to(site_url('productos'))->with('success', '¡El lote de material fue publicado exitosamente en la red!');
     }
 
     public function ver($id = null)
     {
-        if (empty($id) || !($producto = $this->getProductoModel()->getProductosConUsuario($id))) {
+        if (empty($id) || !is_numeric($id) || (int) $id <= 0 || !($producto = $this->getProductoModel()->getProductosConUsuario((int) $id))) {
             throw PageNotFoundException::forPageNotFound('El producto solicitado no existe o fue eliminado.');
         }
 
@@ -138,12 +160,13 @@ class Productos extends BaseController
             'mensajes'           => $consultas,
             'consultas'          => $consultas,
             'consultasRecibidas' => $consultasRecibidas,
+            'historialEstados'   => (new AuditoriaLoteModel())->getHistorialProducto((int) $id),
         ]);
     }
 
     public function editar($id = null)
     {
-        if (empty($id) || !($producto = $this->getProductoModel()->find($id))) {
+        if (empty($id) || !is_numeric($id) || (int) $id <= 0 || !($producto = $this->getProductoModel()->find((int) $id))) {
             throw PageNotFoundException::forPageNotFound('El producto solicitado no existe.');
         }
         if ($r = $this->checkOwnership($producto, 'editar')) {
@@ -160,7 +183,7 @@ class Productos extends BaseController
     public function actualizar($id = null)
     {
         $productoModel = $this->getProductoModel();
-        if (empty($id) || !($producto = $productoModel->find($id))) {
+        if (empty($id) || !is_numeric($id) || (int) $id <= 0 || !($producto = $productoModel->find((int) $id))) {
             return redirect()->to(site_url('productos'))->with('error', 'El producto solicitado no existe.');
         }
         if ($r = $this->checkOwnership($producto, 'modificar')) {
@@ -170,14 +193,30 @@ class Productos extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $productoModel->update($id, $this->getFormData());
+        $data = $this->getFormData();
+        if ($data['planta_id'] !== null && !$this->isAdmin() && !$this->getPlantaModel()->perteneceAEmpresa((int) $data['planta_id'], (int) $producto['user_id'])) {
+            return redirect()->back()->withInput()->with('error', 'La planta industrial seleccionada no pertenece a la empresa titular del lote.');
+        }
+        $productoModel->update((int) $id, $data);
+
+        if (($producto['estado'] ?? '') !== $data['estado']) {
+            (new AuditoriaLoteModel())->registrarCambio(
+                (int) $id,
+                $this->userId(),
+                (string) ($producto['estado'] ?? 'Disponible'),
+                (string) $data['estado'],
+                'Actualización manual desde edición de lote',
+                $this->request->getIPAddress()
+            );
+        }
+
         return redirect()->to(site_url('productos'))->with('success', '¡Los datos técnicos y comerciales del lote fueron actualizados con éxito!');
     }
 
     public function confirmarEliminar($id = null)
     {
-        $producto = !empty($id)
-            ? $this->getProductoModel()->select('productos.*, usuarios.nombre as empresa_nombre')->join('usuarios', 'usuarios.id = productos.user_id', 'left')->find($id)
+        $producto = (!empty($id) && is_numeric($id) && (int) $id > 0)
+            ? $this->getProductoModel()->select('productos.*, usuarios.nombre as empresa_nombre')->join('usuarios', 'usuarios.id = productos.user_id', 'left')->find((int) $id)
             : null;
         if (!$producto) {
             return redirect()->to(site_url('productos'))->with('error', 'El lote de material no existe o ya fue eliminado.');
@@ -187,7 +226,7 @@ class Productos extends BaseController
         }
 
         return view('productos/confirmar_eliminar', [
-            'pageTitle' => 'Confirmar Eliminación de Lote #' . $id . ' | MateriaX',
+            'pageTitle' => 'Confirmar Eliminación de Lote #' . (int) $id . ' | MateriaX',
             'producto'  => $producto,
         ]);
     }
@@ -195,15 +234,15 @@ class Productos extends BaseController
     public function eliminar($id = null)
     {
         $productoModel = $this->getProductoModel();
-        if (empty($id) || !($producto = $productoModel->find($id))) {
+        if (empty($id) || !is_numeric($id) || (int) $id <= 0 || !($producto = $productoModel->find((int) $id))) {
             return redirect()->to(site_url('productos'))->with('error', 'El lote no existe o ya fue eliminado previamente.');
         }
         if ($r = $this->checkOwnership($producto, 'eliminar')) {
             return $r;
         }
 
-        $productoModel->delete($id);
-        return redirect()->to(site_url('productos'))->with('success', "El lote de material #{$id} fue retirado y eliminado definitivamente de la red.");
+        $productoModel->delete((int) $id);
+        return redirect()->to(site_url('productos'))->with('success', 'El lote de material #' . (int) $id . ' fue retirado y eliminado definitivamente de la red.');
     }
 
     protected function checkOwnership(array $producto, string $verb): ?RedirectResponse
@@ -217,10 +256,12 @@ class Productos extends BaseController
 
     protected function getFormData(): array
     {
-        $plantaId = $this->request->getPost('planta_id');
+        $plantaId     = $this->request->getPost('planta_id');
+        $tipoPolimero = trim((string) $this->request->getPost('tipo_polimero'));
         return [
             'nombre'          => trim((string) $this->request->getPost('nombre')),
-            'tipo_polimero'   => trim((string) $this->request->getPost('tipo_polimero')),
+            'tipo_polimero'   => $tipoPolimero,
+            'categoria_id'    => (new CategoriaPolimeroModel())->resolverCategoriaId($tipoPolimero),
             'cantidad_kg'     => (float) $this->request->getPost('cantidad_kg'),
             'precio_unitario' => (float) $this->request->getPost('precio_unitario'),
             'ubicacion'       => trim((string) $this->request->getPost('ubicacion')),

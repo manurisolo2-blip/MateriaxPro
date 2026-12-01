@@ -111,7 +111,7 @@ class Perfil extends BaseController
 
         $rules = [
             'current_password' => ['rules' => 'required', 'errors' => ['required' => 'Debes ingresar tu contraseña actual.']],
-            'new_password'     => ['rules' => 'required|min_length[6]', 'errors' => ['required' => 'La nueva contraseña es requerida.', 'min_length' => 'La nueva contraseña debe tener al menos 6 caracteres.']],
+            'new_password'     => ['rules' => 'required|valid_password_fuerte', 'errors' => ['required' => 'La nueva contraseña es requerida.']],
             'confirm_password' => ['rules' => 'required|matches[new_password]', 'errors' => ['required' => 'Debes confirmar la nueva contraseña.', 'matches' => 'La confirmación no coincide con la nueva contraseña.']],
         ];
         if (!$this->validate($rules)) {
@@ -122,8 +122,11 @@ class Perfil extends BaseController
         }
 
         if (!empty($user['id'])) {
-            $this->userModel->update($user['id'], ['password' => password_hash((string) $this->request->getPost('new_password'), PASSWORD_DEFAULT)]);
+            $newHash = password_hash((string) $this->request->getPost('new_password'), PASSWORD_DEFAULT);
+            $this->userModel->update($user['id'], ['password' => $newHash]);
+            PersistentAuth::syncFromSession($newHash);
         }
+        session()->regenerate(true);
         return redirect()->to(site_url('perfil'))->with('success', '¡Contraseña actualizada exitosamente!');
     }
 }

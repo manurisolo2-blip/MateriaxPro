@@ -38,11 +38,30 @@ final class ViewsContractTest extends CIUnitTestCase
             capacidad_carga_camiones TEXT, contacto_responsable TEXT, telefono_planta TEXT,
             activa INTEGER DEFAULT 1, created_at DATETIME, updated_at DATETIME
         )");
+        $this->db->query("CREATE TABLE IF NOT EXISTS {$p}categorias_polimero (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            codigo_spi INTEGER, sigla TEXT, nombre_tecnico TEXT,
+            densidad_g_cm3 REAL, temp_fusion_c INTEGER, factor_co2_kg REAL,
+            reciclabilidad TEXT, descripcion_tecnica TEXT, activo INTEGER DEFAULT 1
+        )");
         $this->db->query("CREATE TABLE IF NOT EXISTS {$p}productos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER, planta_id INTEGER, nombre TEXT, tipo_polimero TEXT,
+            user_id INTEGER, planta_id INTEGER, categoria_id INTEGER, nombre TEXT, tipo_polimero TEXT,
             cantidad_kg REAL, precio_unitario REAL, ubicacion TEXT, descripcion TEXT,
             estado TEXT DEFAULT 'Disponible', created_at DATETIME, updated_at DATETIME
+        )");
+        $this->db->query("CREATE TABLE IF NOT EXISTS {$p}auditoria_estados_lote (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            producto_id INTEGER, usuario_id INTEGER, estado_anterior TEXT,
+            estado_nuevo TEXT, motivo TEXT, ip_address TEXT, created_at DATETIME
+        )");
+        $this->db->query("CREATE TABLE IF NOT EXISTS {$p}pagos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            codigo_pago TEXT, transaccion_id INTEGER, comprador_id INTEGER, vendedor_id INTEGER,
+            mp_preference_id TEXT, mp_payment_id TEXT, mp_merchant_order_id TEXT,
+            referencia_externa TEXT, monto REAL, moneda TEXT DEFAULT 'ARS',
+            estado TEXT DEFAULT 'iniciado', mp_status TEXT, mp_status_detail TEXT,
+            metodo_pago TEXT, fecha_pago DATETIME, created_at DATETIME, updated_at DATETIME
         )");
         $this->db->query("CREATE TABLE IF NOT EXISTS {$p}transacciones (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +86,7 @@ final class ViewsContractTest extends CIUnitTestCase
             fecha_lectura DATETIME, created_at DATETIME
         )");
 
-        foreach (['mensajes_negociacion', 'certificados_ambientales', 'transacciones', 'productos', 'plantas_industriales', 'usuarios'] as $t) {
+        foreach (['pagos', 'auditoria_estados_lote', 'mensajes_negociacion', 'certificados_ambientales', 'transacciones', 'productos', 'categorias_polimero', 'plantas_industriales', 'usuarios'] as $t) {
             $this->db->table($t)->emptyTable();
         }
 

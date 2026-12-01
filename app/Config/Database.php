@@ -93,7 +93,7 @@ class Database extends Config
                 } catch (\Throwable $e) {
                     error_log('PostgreSQL fallback triggered in Database.php: ' . $e->getMessage());
                     self::setRuntimeEnv('MATERIAX_PG_UNAVAILABLE', '1');
-                    self::setRuntimeEnv('MATERIAX_PG_ERROR', $e->getMessage());
+                    self::setRuntimeEnv('MATERIAX_PG_ERROR', 'Error de conexión al motor remoto; usando respaldo seguro.');
                     $pgHost = null;
                 }
             }
@@ -137,9 +137,11 @@ class Database extends Config
                 $opts = [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 3];
                 if ($cloudSsl) {
                     if ($caFile && file_exists($caFile)) {
-                        $opts[\PDO::MYSQL_ATTR_SSL_CA] = $caFile;
+                        $opts[\PDO::MYSQL_ATTR_SSL_CA]                 = $caFile;
+                        $opts[\PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+                    } else {
+                        $opts[\PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
                     }
-                    $opts[\PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
                 }
                 new \PDO(
                     'mysql:host=' . $cloudHost . ';port=' . ($cloudPort ?: 4000) . ';dbname=' . ($cloudName ?: (self::resolveEnv(['TIDB_HOST']) ? 'test' : 'materiax_db')) . ';charset=utf8mb4',
@@ -151,7 +153,7 @@ class Database extends Config
             } catch (\Throwable $e) {
                 error_log('Cloud MySQL fallback triggered in Database.php: ' . $e->getMessage());
                 self::setRuntimeEnv('MATERIAX_CLOUD_UNAVAILABLE', '1');
-                self::setRuntimeEnv('MATERIAX_CLOUD_ERROR', $e->getMessage());
+                self::setRuntimeEnv('MATERIAX_CLOUD_ERROR', 'Error de conexión al motor remoto; usando respaldo seguro.');
                 $cloudHost = null;
             }
         }
@@ -165,7 +167,8 @@ class Database extends Config
             $this->default['DBDriver'] = 'MySQLi';
 
             if ($cloudSsl) {
-                $this->default['encrypt'] = ['ssl_ca' => ($caFile && file_exists($caFile)) ? $caFile : null, 'ssl_verify' => false];
+                $hasCa                    = $caFile && file_exists($caFile);
+                $this->default['encrypt'] = ['ssl_ca' => $hasCa ? $caFile : null, 'ssl_verify' => $hasCa];
             }
             return;
         }
@@ -183,7 +186,7 @@ class Database extends Config
             $tmp  = sys_get_temp_dir();
             $base = (!empty($tmp) && is_dir($tmp)) ? $tmp : '/tmp';
             $this->default = $sqliteConfig(rtrim($base, '\\/') . DIRECTORY_SEPARATOR . 'materiax_writable' . DIRECTORY_SEPARATOR . 'materiax_db.sqlite');
-        } elseif (ENVIRONMENT !== 'testing' && extension_loaded('sqlite3') && is_file(WRITEPATH . 'materiax_db.sqlite')) {
+        } elseif (extension_loaded('sqlite3') && is_file(WRITEPATH . 'materiax_db.sqlite')) {
             try {
                 new \PDO(
                     'mysql:host=' . ($this->default['hostname'] ?: 'localhost') . ';port=' . ($this->default['port'] ?: 3306) . ';dbname=' . $this->default['database'] . ';charset=utf8mb4',

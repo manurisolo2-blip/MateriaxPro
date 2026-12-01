@@ -39,6 +39,7 @@ $path     = trim((string) uri_string(), '/');
                     <li class="nav-item"><a href="<?= site_url('productos/crear') ?>" <?= nav_attr(str_starts_with($path, 'productos/crear')) ?>>Publicar</a></li>
                     <li class="nav-item"><a href="<?= site_url('plantas') ?>" <?= nav_attr(str_starts_with($path, 'plantas')) ?>>Plantas</a></li>
                     <li class="nav-item"><a href="<?= site_url('solicitudes') ?>" <?= nav_attr(str_starts_with($path, 'solicitudes')) ?>>Solicitudes</a></li>
+                    <li class="nav-item"><a href="<?= site_url('pagos') ?>" <?= nav_attr(str_starts_with($path, 'pagos')) ?>>Pagos</a></li>
                     <li class="nav-item"><a href="<?= site_url('certificados') ?>" <?= nav_attr(str_starts_with($path, 'certificados')) ?>>Certificados</a></li>
                     <li class="nav-item"><a href="<?= site_url('mensajes') ?>" <?= nav_attr(str_starts_with($path, 'mensajes')) ?>>Mensajes <span class="badge-mensajes-live"<?= $noLeidos > 0 ? '' : ' style="display:none"' ?>><?= $noLeidos ?></span></a></li>
                     <li class="nav-item"><a href="<?= site_url('perfil') ?>" <?= nav_attr(str_starts_with($path, 'perfil')) ?>>Perfil</a></li>

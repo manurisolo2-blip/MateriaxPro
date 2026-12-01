@@ -19,6 +19,10 @@ $errClass    = static fn (string $field): string => !empty($fieldErrors[$field])
 
         <form action="<?= site_url('register') ?>" method="POST" class="card-body stack-lg">
             <?= csrf_field() ?>
+            <div class="sr-only" aria-hidden="true">
+                <label for="website_url">Sitio web</label>
+                <input type="text" id="website_url" name="website_url" value="" tabindex="-1" autocomplete="off">
+            </div>
 
             <fieldset class="register-section">
                 <legend class="register-legend">Identidad de la empresa</legend>

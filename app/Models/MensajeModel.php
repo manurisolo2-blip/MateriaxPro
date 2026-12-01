@@ -102,7 +102,7 @@ class MensajeModel extends Model
             ->groupStart()->where('mensajes_negociacion.emisor_id', $userId)->orWhere('mensajes_negociacion.receptor_id', $userId)->groupEnd()
             ->orderBy('mensajes_negociacion.created_at', 'DESC')
             ->orderBy('mensajes_negociacion.id', 'DESC')
-            ->findAll();
+            ->findAll(500);
 
         $hilos = [];
         foreach ($mensajes as $m) {

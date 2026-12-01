@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\{PlantaModel, UserModel};
+use App\Models\{LocalidadModel, PlantaModel, UserModel};
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -106,17 +106,32 @@ class Plantas extends BaseController
 
     protected function getFormData(): array
     {
-        return [
+        $localidad = trim((string) $this->request->getPost('localidad'));
+        $provincia = trim((string) ($this->request->getPost('provincia') ?: 'Córdoba'));
+        $geo       = (new LocalidadModel())->resolverRegistroEnProvincia($provincia, $localidad);
+
+        $data = [
             'nombre_planta'            => trim((string) $this->request->getPost('nombre_planta')),
             'direccion'                => trim((string) $this->request->getPost('direccion')),
-            'localidad'                => trim((string) $this->request->getPost('localidad')),
-            'provincia'                => trim((string) ($this->request->getPost('provincia') ?: 'Córdoba')),
+            'localidad'                => $geo['ciudad'] ?? $localidad,
+            'provincia'                => $geo['provincia'] ?? $provincia,
             'coordenadas_gps'          => trim((string) $this->request->getPost('coordenadas_gps')),
             'posee_bascula'            => $this->request->getPost('posee_bascula') ? 1 : 0,
             'capacidad_carga_camiones' => trim((string) ($this->request->getPost('capacidad_carga_camiones') ?: 'Hasta 45 Ton')),
             'contacto_responsable'     => trim((string) $this->request->getPost('contacto_responsable')),
             'telefono_planta'          => trim((string) $this->request->getPost('telefono_planta')),
         ];
+
+        try {
+            $db = \Config\Database::connect();
+            if ($db->tableExists('plantas_industriales') && $db->fieldExists('localidad_id', 'plantas_industriales')) {
+                $data['localidad_id'] = !empty($geo['id']) ? (int) $geo['id'] : null;
+            }
+        } catch (\Throwable) {
+            // Esquema mínimo en tests aislados sin columna localidad_id
+        }
+
+        return $data;
     }
 
     protected function validarPropiedadPlanta($id): array|RedirectResponse

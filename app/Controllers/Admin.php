@@ -77,14 +77,14 @@ class Admin extends BaseController
 
     public function verEmpresa($usuarioId)
     {
-        if (!($empresa = $this->getUserModel()->find($usuarioId))) {
+        if (empty($usuarioId) || !is_numeric($usuarioId) || (int) $usuarioId <= 0 || !($empresa = $this->getUserModel()->find((int) $usuarioId))) {
             return redirect()->to(site_url('admin'))->with('error', 'Empresa no encontrada.');
         }
 
         return view('admin/ver_empresa', [
             'pageTitle' => "Detalle de Empresa: {$empresa['nombre']} | MateriaX",
             'empresa'   => $empresa,
-            'lotes'     => $this->getProductoModel()->where('user_id', $usuarioId)->orderBy('created_at', 'DESC')->findAll(),
+            'lotes'     => $this->getProductoModel()->where('user_id', (int) $usuarioId)->orderBy('created_at', 'DESC')->findAll(),
         ]);
     }
 
@@ -99,16 +99,19 @@ class Admin extends BaseController
     public function eliminarLote($productoId)
     {
         $productoModel = $this->getProductoModel();
-        if (!($producto = $productoModel->find($productoId))) {
+        if (empty($productoId) || !is_numeric($productoId) || (int) $productoId <= 0 || !($producto = $productoModel->find((int) $productoId))) {
             return redirect()->to(site_url('admin/lotes'))->with('error', 'El lote no existe o ya fue eliminado.');
         }
-        $productoModel->delete($productoId);
+        $productoModel->delete((int) $productoId);
         return redirect()->to(site_url('admin/lotes'))->with('success', "El lote \"{$producto['nombre']}\" ha sido eliminado por moderación.");
     }
 
     protected function findEmpresa($usuarioId, string $context): array|RedirectResponse
     {
-        $empresa = $this->getUserModel()->find($usuarioId);
+        if (empty($usuarioId) || !is_numeric($usuarioId) || (int) $usuarioId <= 0) {
+            return redirect()->to(site_url('admin'))->with('error', "Identificador inválido para {$context}.");
+        }
+        $empresa = $this->getUserModel()->find((int) $usuarioId);
         if (!$empresa || $empresa['rol'] === 'admin') {
             return redirect()->to(site_url('admin'))->with('error', "Empresa no encontrada o no sujeta a {$context}.");
         }

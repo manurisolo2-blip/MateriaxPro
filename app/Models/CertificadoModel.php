@@ -31,6 +31,11 @@ class CertificadoModel extends Model
 
     public function getFactorCO2(string $tipoPolimero): float
     {
+        $factorBd = (new CategoriaPolimeroModel($this->db))->buscarFactorCO2($tipoPolimero);
+        if ($factorBd !== null && $factorBd > 0) {
+            return $factorBd;
+        }
+
         $tipo = strtoupper(trim($tipoPolimero));
         foreach ($this->factoresCO2 as $sigla => $factor) {
             if (str_contains($tipo, $sigla)) {

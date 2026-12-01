@@ -8,7 +8,7 @@ class UserModel extends Model
 {
     protected $table         = 'usuarios';
     protected $allowedFields = [
-        'nombre', 'email', 'password', 'cuit', 'telefono',
+        'localidad_id', 'nombre', 'email', 'password', 'cuit', 'telefono',
         'rubro', 'ciudad', 'provincia', 'direccion', 'rol', 'estado', 'ultimo_login',
     ];
     protected $useTimestamps = true;

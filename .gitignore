@@ -38,11 +38,21 @@ $RECYCLE.BIN/
 .Trash-*
 
 #-------------------------
-# Environment Files
+# Environment Files & Secrets
 #-------------------------
 # These should never be under version control,
 # as it poses a security risk.
 .env
+.env.*
+!.env.example
+/writable/*.sqlite
+/writable/*.sqlite3
+/writable/*.db
+/writable/.auth_secret
+*.key
+*.pfx
+*.pem
+!writable/cacert.pem
 .vagrant
 Vagrantfile
 

@@ -10,10 +10,29 @@ SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET time_zone = "-03:00";
 
 -- -----------------------------------------------------------------------
+-- 0. TABLAS GEOGRÁFICAS: provincias y localidades (Normalización 3FN)
+-- -----------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `provincias` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `provincia` VARCHAR(255) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `localidades` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `provincia_id` INT(11) NOT NULL,
+  `localidad` VARCHAR(255) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_localidades_provincia` (`provincia_id`),
+  CONSTRAINT `fk_localidades_provincia` FOREIGN KEY (`provincia_id`) REFERENCES `provincias` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------
 -- 1. TABLA: usuarios (Empresas y Operadores de la Red)
 -- -----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `usuarios` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `localidad_id` INT(11) DEFAULT NULL COMMENT 'Referencia normalizada a localidades',
   `nombre` VARCHAR(100) NOT NULL COMMENT 'Razón social o denominación legal',
   `email` VARCHAR(150) NOT NULL COMMENT 'Correo corporativo único',
   `password` VARCHAR(255) NOT NULL COMMENT 'Hash seguro bcrypt',
@@ -31,8 +50,10 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
   `ultimo_login` DATETIME DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_usuarios_email` (`email`),
+  KEY `idx_usuarios_localidad` (`localidad_id`),
   KEY `idx_usuarios_rol` (`rol`),
-  KEY `idx_usuarios_estado` (`estado`)
+  KEY `idx_usuarios_estado` (`estado`),
+  CONSTRAINT `fk_usuarios_localidad` FOREIGN KEY (`localidad_id`) REFERENCES `localidades` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------
@@ -41,6 +62,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
 CREATE TABLE IF NOT EXISTS `plantas_industriales` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
   `empresa_id` INT(11) NOT NULL,
+  `localidad_id` INT(11) DEFAULT NULL COMMENT 'Referencia normalizada a localidades',
   `nombre_planta` VARCHAR(100) NOT NULL COMMENT 'Ej: Planta Parque Industrial Río Tercero',
   `direccion` VARCHAR(150) NOT NULL COMMENT 'Calle, ruta o predio industrial',
   `localidad` VARCHAR(100) NOT NULL,
@@ -55,8 +77,10 @@ CREATE TABLE IF NOT EXISTS `plantas_industriales` (
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_plantas_empresa` (`empresa_id`),
+  KEY `idx_plantas_localidad` (`localidad_id`),
   KEY `idx_plantas_prov_loc` (`provincia`, `localidad`),
-  CONSTRAINT `fk_plantas_empresa` FOREIGN KEY (`empresa_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_plantas_empresa` FOREIGN KEY (`empresa_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_plantas_localidad` FOREIGN KEY (`localidad_id`) REFERENCES `localidades` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------
@@ -105,9 +129,13 @@ CREATE TABLE IF NOT EXISTS `productos` (
   `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_productos_user_id` (`user_id`),
+  KEY `idx_productos_planta_id` (`planta_id`),
+  KEY `idx_productos_categoria_id` (`categoria_id`),
   KEY `idx_productos_tipo_polimero` (`tipo_polimero`),
   KEY `idx_productos_estado` (`estado`),
-  CONSTRAINT `fk_productos_usuario` FOREIGN KEY (`user_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_productos_usuario` FOREIGN KEY (`user_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_productos_planta` FOREIGN KEY (`planta_id`) REFERENCES `plantas_industriales` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_productos_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categorias_polimero` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Asegurar columnas extendidas si la tabla ya existía
@@ -228,6 +256,40 @@ CREATE TABLE IF NOT EXISTS `auditoria_estados_lote` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------
+-- 9. TABLA: pagos (Cobros y Checkout Pro de Mercado Pago)
+-- -----------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `pagos` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `codigo_pago` VARCHAR(30) NOT NULL COMMENT 'Ej: PAY-2026-A1B2C',
+  `transaccion_id` INT(11) NOT NULL,
+  `comprador_id` INT(11) NOT NULL,
+  `vendedor_id` INT(11) NOT NULL,
+  `mp_preference_id` VARCHAR(120) DEFAULT NULL,
+  `mp_payment_id` VARCHAR(80) DEFAULT NULL,
+  `mp_merchant_order_id` VARCHAR(80) DEFAULT NULL,
+  `referencia_externa` VARCHAR(40) NOT NULL,
+  `monto` DECIMAL(12,2) NOT NULL,
+  `moneda` VARCHAR(10) NOT NULL DEFAULT 'ARS',
+  `estado` ENUM('iniciado','aprobado','pendiente','rechazado','cancelado') NOT NULL DEFAULT 'iniciado',
+  `mp_status` VARCHAR(40) DEFAULT NULL,
+  `mp_status_detail` VARCHAR(100) DEFAULT NULL,
+  `metodo_pago` VARCHAR(60) DEFAULT NULL,
+  `fecha_pago` DATETIME DEFAULT NULL,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pagos_codigo` (`codigo_pago`),
+  KEY `idx_pagos_transaccion` (`transaccion_id`),
+  KEY `idx_pagos_comprador` (`comprador_id`),
+  KEY `idx_pagos_vendedor` (`vendedor_id`),
+  KEY `idx_pagos_mp_payment` (`mp_payment_id`),
+  KEY `idx_pagos_estado` (`estado`),
+  CONSTRAINT `fk_pagos_trx` FOREIGN KEY (`transaccion_id`) REFERENCES `transacciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pagos_comprador` FOREIGN KEY (`comprador_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_pagos_vendedor` FOREIGN KEY (`vendedor_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------
 -- VISTAS DE NEGOCIO (Explotación Analítica)
 -- -----------------------------------------------------------------------
 CREATE OR REPLACE VIEW `v_catalogo_activo` AS
@@ -279,6 +341,20 @@ GROUP BY u.id, u.nombre, c.sigla;
 -- DATOS SEMILLA (Seed Data)
 -- -----------------------------------------------------------------------
 
+-- 0. Provincias y Localidades base
+INSERT INTO `provincias` (`id`, `provincia`) VALUES
+(1, 'Buenos Aires'),
+(7, 'Córdoba'),
+(22, 'Santa Fe')
+ON DUPLICATE KEY UPDATE `provincia` = VALUES(`provincia`);
+
+INSERT INTO `localidades` (`id`, `provincia_id`, `localidad`) VALUES
+(1, 7, 'Río Tercero'),
+(2, 7, 'Almafuerte'),
+(3, 7, 'Córdoba'),
+(4, 7, 'Villa María')
+ON DUPLICATE KEY UPDATE `localidad` = VALUES(`localidad`);
+
 -- 1. Catálogo de Polímeros (Norma SPI)
 INSERT INTO `categorias_polimero` (`id`, `codigo_spi`, `sigla`, `nombre_tecnico`, `densidad_g_cm3`, `temp_fusion_c`, `factor_co2_kg`, `reciclabilidad`, `descripcion_tecnica`, `activo`) VALUES
 (1, 1, 'PET', 'Polietileno Tereftalato', 1.380, 260, 2.15, 'alta', 'Envases cristal, botellas y film soplado.', 1),
@@ -287,12 +363,13 @@ INSERT INTO `categorias_polimero` (`id`, `codigo_spi`, `sigla`, `nombre_tecnico`
 (4, 4, 'PEBD', 'Polietileno de Baja Densidad (LDPE)', 0.920, 110, 1.80, 'alta', 'Film termocontraíble, bolsas y soplado.', 1),
 (5, 5, 'PP', 'Polipropileno Homopolímero / Copolímero', 0.905, 165, 1.85, 'alta', 'Inyección automotriz, envases de pared delgada, big bags y fibras.', 1),
 (6, 6, 'PS', 'Poliestireno Alto Impacto (HIPS / EPS)', 1.050, 240, 1.75, 'media', 'Termoformado de bandejas, aislación térmica y bazar.', 1),
-(7, 7, 'ABS', 'Acrilonitrilo Butadieno Estireno', 1.060, 220, 2.50, 'especial', 'Polímero de ingeniería para carcasas electrodomésticas y automoción.', 1)
+(7, 7, 'ABS', 'Acrilonitrilo Butadieno Estireno', 1.060, 220, 2.50, 'especial', 'Polímero de ingeniería para carcasas electrodomésticas y automoción.', 1),
+(8, 7, 'PA', 'Poliamida / Nylon', 1.140, 220, 2.30, 'especial', 'Poliamida técnica para engranajes, autopartes y piezas sometidas a fricción.', 1)
 ON DUPLICATE KEY UPDATE `sigla` = VALUES(`sigla`);
 
 -- 2. Sedes y Plantas Industriales
-INSERT INTO `plantas_industriales` (`id`, `empresa_id`, `nombre_planta`, `direccion`, `localidad`, `provincia`, `coordenadas_gps`, `posee_bascula`) VALUES
-(1, 1, 'Sede Operativa y Fiscal Central', 'Av. San Martín 450', 'Río Tercero', 'Córdoba', '-32.1732,-64.1141', 1)
+INSERT INTO `plantas_industriales` (`id`, `empresa_id`, `localidad_id`, `nombre_planta`, `direccion`, `localidad`, `provincia`, `coordenadas_gps`, `posee_bascula`) VALUES
+(1, 1, 1, 'Sede Operativa y Fiscal Central', 'Av. San Martín 450', 'Río Tercero', 'Córdoba', '-32.1732,-64.1141', 1)
 ON DUPLICATE KEY UPDATE `nombre_planta` = VALUES(`nombre_planta`);
 
 SET FOREIGN_KEY_CHECKS = 1;

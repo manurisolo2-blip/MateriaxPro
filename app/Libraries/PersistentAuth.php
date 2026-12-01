@@ -2,14 +2,17 @@
 
 namespace App\Libraries;
 
+use App\Models\UserModel;
+use Config\Database;
+
 /**
- * Autenticación persistente firmada con HMAC-SHA256.
- * Mantiene la sesión activa entre contenedores serverless hasta /logout.
+ * Autenticación persistente firmada con HMAC-SHA256 (v2).
+ * No almacena PII ni roles en la cookie; revalida usuario y hash de contraseña en BD.
  */
 class PersistentAuth
 {
     public const COOKIE_NAME         = 'materiax_auth';
-    public const COOKIE_LIFETIME     = 34560000; // 400 días (máximo RFC 6265bis)
+    public const COOKIE_LIFETIME     = 604800; // 7 días
     public const RENEW_AFTER_SECONDS = 86400;
 
     private const SESSION_KEYS = [
@@ -17,50 +20,46 @@ class PersistentAuth
         'rubro', 'ciudad', 'provincia', 'direccion', 'rol', 'isLoggedIn',
     ];
 
-    public static function persistUser(array $userData): void
+    public static function persistUser(array $userData, ?string $passwordHash = null): void
     {
         $userId = (int) ($userData['user_id'] ?? $userData['id'] ?? 0);
-        $email  = (string) ($userData['email'] ?? '');
-        if ($userId <= 0 || $email === '') {
+        if ($userId <= 0) {
             return;
         }
 
+        $hash = $passwordHash ?? (string) ($userData['password'] ?? '');
+        if ($hash === '') {
+            try {
+                $row  = (new UserModel())->select('password')->find($userId);
+                $hash = (string) ($row['password'] ?? '');
+            } catch (\Throwable) {
+                $hash = '';
+            }
+        }
+        if ($hash === '') {
+            return;
+        }
+
+        $now     = time();
         $payload = [
-            'v'         => 1,
-            'iat'       => time(),
-            'user_id'   => $userId,
-            'nombre'    => (string) ($userData['nombre'] ?? ''),
-            'email'     => $email,
-            'cuit'      => (string) ($userData['cuit'] ?? ''),
-            'telefono'  => (string) ($userData['telefono'] ?? ''),
-            'rubro'     => (string) ($userData['rubro'] ?? ''),
-            'ciudad'    => (string) ($userData['ciudad'] ?? ''),
-            'provincia' => (string) ($userData['provincia'] ?? ''),
-            'direccion' => (string) ($userData['direccion'] ?? ''),
-            'rol'       => (string) ($userData['rol'] ?: 'empresa'),
+            'v'   => 2,
+            'uid' => $userId,
+            'iat' => $now,
+            'exp' => $now + self::COOKIE_LIFETIME,
+            'pwh' => self::passwordFingerprint($hash),
         ];
 
-        self::sendCookie(self::encodeToken($payload), time() + self::COOKIE_LIFETIME);
+        self::sendCookie(self::encodeToken($payload), $now + self::COOKIE_LIFETIME);
     }
 
-    public static function syncFromSession(): void
+    public static function syncFromSession(?string $passwordHash = null): void
     {
         $session = session();
-        if (!$session->get('isLoggedIn') || (int) $session->get('user_id') <= 0) {
+        $userId  = (int) $session->get('user_id');
+        if (!$session->get('isLoggedIn') || $userId <= 0) {
             return;
         }
-        self::persistUser([
-            'user_id'   => (int) $session->get('user_id'),
-            'nombre'    => (string) $session->get('nombre'),
-            'email'     => (string) $session->get('email'),
-            'cuit'      => (string) $session->get('cuit'),
-            'telefono'  => (string) $session->get('telefono'),
-            'rubro'     => (string) $session->get('rubro'),
-            'ciudad'    => (string) $session->get('ciudad'),
-            'provincia' => (string) $session->get('provincia'),
-            'direccion' => (string) $session->get('direccion'),
-            'rol'       => (string) ($session->get('rol') ?: 'empresa'),
-        ]);
+        self::persistUser(['user_id' => $userId], $passwordHash);
     }
 
     public static function ensureSession(): bool
@@ -78,22 +77,39 @@ class PersistentAuth
             return false;
         }
 
+        try {
+            $user = (new UserModel())->find((int) $payload['uid']);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if (
+            !$user
+            || ($user['estado'] ?? '') !== 'activo'
+            || empty($user['password'])
+            || !hash_equals(self::passwordFingerprint((string) $user['password']), (string) ($payload['pwh'] ?? ''))
+        ) {
+            self::clear();
+            return false;
+        }
+
+        $session->regenerate();
         $session->set([
-            'user_id'    => (int) $payload['user_id'],
-            'nombre'     => (string) ($payload['nombre'] ?? ''),
-            'email'      => (string) ($payload['email'] ?? ''),
-            'cuit'       => (string) ($payload['cuit'] ?? ''),
-            'telefono'   => (string) ($payload['telefono'] ?? ''),
-            'rubro'      => (string) ($payload['rubro'] ?? ''),
-            'ciudad'     => (string) ($payload['ciudad'] ?? ''),
-            'provincia'  => (string) ($payload['provincia'] ?? ''),
-            'direccion'  => (string) ($payload['direccion'] ?? ''),
-            'rol'        => (string) ($payload['rol'] ?? 'empresa'),
+            'user_id'    => (int) $user['id'],
+            'nombre'     => (string) ($user['nombre'] ?? ''),
+            'email'      => (string) ($user['email'] ?? ''),
+            'cuit'       => (string) ($user['cuit'] ?? ''),
+            'telefono'   => (string) ($user['telefono'] ?? ''),
+            'rubro'      => (string) ($user['rubro'] ?? ''),
+            'ciudad'     => (string) ($user['ciudad'] ?? ''),
+            'provincia'  => (string) ($user['provincia'] ?? ''),
+            'direccion'  => (string) ($user['direccion'] ?? ''),
+            'rol'        => (string) (($user['rol'] ?? '') ?: 'empresa'),
             'isLoggedIn' => true,
         ]);
 
         if (((int) ($payload['iat'] ?? 0)) < (time() - self::RENEW_AFTER_SECONDS)) {
-            self::persistUser($payload);
+            self::persistUser($user, (string) $user['password']);
         }
         return true;
     }
@@ -117,7 +133,23 @@ class PersistentAuth
 
         $json = self::b64UrlDecode($payloadB64);
         $data = $json !== false ? json_decode($json, true) : null;
-        return (is_array($data) && (int) ($data['user_id'] ?? 0) > 0 && !empty($data['email'])) ? $data : null;
+        if (!is_array($data)) {
+            return null;
+        }
+
+        $now = time();
+        if (
+            (int) ($data['v'] ?? 0) !== 2
+            || (int) ($data['uid'] ?? 0) <= 0
+            || (int) ($data['exp'] ?? 0) < $now
+            || (int) ($data['iat'] ?? 0) > ($now + 60)
+            || empty($data['pwh'])
+            || !is_string($data['pwh'])
+        ) {
+            return null;
+        }
+
+        return $data;
     }
 
     public static function clear(): void
@@ -127,6 +159,11 @@ class PersistentAuth
         $session = session();
         $session->remove(self::SESSION_KEYS);
         $session->destroy();
+    }
+
+    private static function passwordFingerprint(string $passwordHash): string
+    {
+        return substr(hash_hmac('sha256', $passwordHash, self::getSecretKey()), 0, 32);
     }
 
     private static function encodeToken(array $payload): string
@@ -160,16 +197,39 @@ class PersistentAuth
 
     private static function getSecretKey(): string
     {
-        $val = static fn (string $k): string => (string) (getenv($k) ?: ($_ENV[$k] ?? $_SERVER[$k] ?? ''));
-        return hash('sha256', implode('|', [
-            $val('APP_AUTH_SECRET'),
-            $val('encryption.key'),
-            $val('POSTGRES_URL'),
-            $val('SUPABASE_DB_URL'),
-            $val('DATABASE_URL'),
-            $val('TIDB_HOST'),
-            'MateriaX_B2B_PermanentSession_Key_v2_9f4c8a1e7b2d',
-        ]), true);
+        $keys = [
+            'APP_AUTH_SECRET', 'encryption.key', 'MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET',
+            'POSTGRES_URL', 'POSTGRES_URL_NON_POOLING', 'SUPABASE_DB_URL', 'DATABASE_URL', 'TIDB_PASSWORD',
+        ];
+        $secrets = [];
+        foreach ($keys as $k) {
+            $val = Database::resolveEnv([$k]);
+            if ($val !== null && $val !== '') {
+                $secrets[] = $val;
+            }
+        }
+
+        if ($secrets !== []) {
+            return hash_hmac('sha256', 'materiax_persistent_auth_v2', implode('|', $secrets), true);
+        }
+
+        $secretFile = WRITEPATH . '.auth_secret';
+        $localKey   = '';
+        if (is_file($secretFile)) {
+            $localKey = trim((string) @file_get_contents($secretFile));
+        }
+        if ($localKey === '') {
+            $localKey = bin2hex(random_bytes(32));
+            if (@file_put_contents($secretFile, $localKey, LOCK_EX) !== false) {
+                @chmod($secretFile, 0600);
+            } else {
+                static $ephemeralKey = null;
+                $ephemeralKey ??= $localKey;
+                $localKey = $ephemeralKey;
+            }
+        }
+
+        return hash_hmac('sha256', 'materiax_persistent_auth_v2', $localKey, true);
     }
 
     private static function b64UrlEncode(string $data): string

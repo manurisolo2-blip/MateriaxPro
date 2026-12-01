@@ -9,14 +9,29 @@
   "routes": [
     {
       "src": "/favicon\\.ico$",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
       "dest": "/public/favicon.ico"
     },
     {
       "src": "/assets/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
       "dest": "/public/assets/$1"
     },
     {
       "src": "/css/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
       "dest": "/public/css/$1"
     },
     {

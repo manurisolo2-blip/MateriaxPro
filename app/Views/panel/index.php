@@ -16,6 +16,7 @@
         <div class="flex-row">
             <a href="<?= site_url('productos/crear') ?>" class="btn btn-primary">Publicar Lote</a>
             <a href="<?= site_url('solicitudes/recibidas') ?>" class="btn btn-secondary">Solicitudes<?= !empty($solicitudesPendientes) ? " ({$solicitudesPendientes} pendientes)" : '' ?></a>
+            <a href="<?= site_url('pagos') ?>" class="btn btn-secondary">Pagos</a>
             <a href="<?= site_url('plantas') ?>" class="btn btn-secondary">Mis Plantas (<?= $totalPlantas ?? 0 ?>)</a>
             <a href="<?= site_url('certificados') ?>" class="btn btn-secondary">Certificados Ambientales</a>
             <a href="<?= site_url('productos') ?>" class="btn btn-secondary">Mercado</a>

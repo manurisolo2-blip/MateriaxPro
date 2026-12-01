@@ -8,6 +8,7 @@
         </div>
         <div class="flex-row">
             <a href="<?= site_url('admin/lotes') ?>" class="btn btn-secondary">Supervisar Lotes</a>
+            <a href="<?= site_url('pagos') ?>" class="btn btn-secondary">Pagos</a>
             <a href="<?= site_url('productos') ?>" class="btn btn-secondary">Inventario General</a>
         </div>
     </div>

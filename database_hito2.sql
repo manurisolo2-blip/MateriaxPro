@@ -138,4 +138,38 @@ CREATE TABLE IF NOT EXISTS `mensajes_negociacion` (
   CONSTRAINT `fk_msg_receptor` FOREIGN KEY (`receptor_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------------------------
+-- 6. TABLA: pagos (Cobros y Checkout Pro de Mercado Pago)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `pagos` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `codigo_pago` VARCHAR(30) NOT NULL,
+  `transaccion_id` INT(11) NOT NULL,
+  `comprador_id` INT(11) NOT NULL,
+  `vendedor_id` INT(11) NOT NULL,
+  `mp_preference_id` VARCHAR(120) DEFAULT NULL,
+  `mp_payment_id` VARCHAR(80) DEFAULT NULL,
+  `mp_merchant_order_id` VARCHAR(80) DEFAULT NULL,
+  `referencia_externa` VARCHAR(40) NOT NULL,
+  `monto` DECIMAL(12,2) NOT NULL,
+  `moneda` VARCHAR(10) NOT NULL DEFAULT 'ARS',
+  `estado` ENUM('iniciado','aprobado','pendiente','rechazado','cancelado') NOT NULL DEFAULT 'iniciado',
+  `mp_status` VARCHAR(40) DEFAULT NULL,
+  `mp_status_detail` VARCHAR(100) DEFAULT NULL,
+  `metodo_pago` VARCHAR(60) DEFAULT NULL,
+  `fecha_pago` DATETIME DEFAULT NULL,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pagos_codigo` (`codigo_pago`),
+  KEY `idx_pagos_transaccion` (`transaccion_id`),
+  KEY `idx_pagos_comprador` (`comprador_id`),
+  KEY `idx_pagos_vendedor` (`vendedor_id`),
+  KEY `idx_pagos_mp_payment` (`mp_payment_id`),
+  KEY `idx_pagos_estado` (`estado`),
+  CONSTRAINT `fk_pagos_trx` FOREIGN KEY (`transaccion_id`) REFERENCES `transacciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pagos_comprador` FOREIGN KEY (`comprador_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_pagos_vendedor` FOREIGN KEY (`vendedor_id`) REFERENCES `usuarios` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

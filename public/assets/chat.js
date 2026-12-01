@@ -149,7 +149,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         let isPolling = false;
+        let chatDelay = 1200;
+        let chatTimer = null;
+        const scheduleChatPoll = () => {
+            clearTimeout(chatTimer);
+            chatTimer = setTimeout(pollNuevos, chatDelay);
+        };
         const pollNuevos = async () => {
+            if (document.hidden) { scheduleChatPoll(); return; }
             if (isPolling) return;
             isPolling = true;
             try {
@@ -161,7 +168,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 const res = await fetch(url, { headers: ajaxHeaders, credentials: 'same-origin', cache: 'no-store' });
+                if (res.status === 429 || res.status >= 500) {
+                    chatDelay = Math.min(15000, chatDelay * 2);
+                    return;
+                }
                 if (!res.ok) return;
+                chatDelay = 1200;
                 const data = await res.json();
                 if (data.status !== 'success') return;
 
@@ -188,10 +200,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
                 if (typeof data.total_no_leidos !== 'undefined') updateHeaderBadge(data.total_no_leidos);
-            } catch {} finally { isPolling = false; }
+            } catch {
+                chatDelay = Math.min(15000, chatDelay * 2);
+            } finally {
+                isPolling = false;
+                scheduleChatPoll();
+            }
         };
 
-        setInterval(pollNuevos, 800);
+        scheduleChatPoll();
         subscribeSync(pollNuevos);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNuevos(); });
     }
@@ -201,6 +218,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const baseUrl   = toSameOriginUrl(inboxContainer.dataset.baseUrl || '/');
         const cleanBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
         const sendUrl   = toSameOriginUrl(inboxContainer.dataset.sendUrl || `${cleanBase}mensajes/enviar`);
+        const csrfName  = inboxContainer.dataset.csrfName || '';
+        const csrfHash  = inboxContainer.dataset.csrfHash || '';
         const inboxList = document.getElementById('inboxList');
 
         const lineHtml = (label, msg, fecha, isOwn) => `
@@ -273,13 +292,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         let isPollingInbox = false;
+        let inboxDelay     = 2000;
+        let inboxTimer     = null;
+        const scheduleInboxPoll = () => {
+            clearTimeout(inboxTimer);
+            inboxTimer = setTimeout(pollInbox, inboxDelay);
+        };
         const pollInbox = async () => {
+            if (document.hidden) { scheduleInboxPoll(); return; }
             const active = document.activeElement;
-            if (isPollingInbox || (active?.classList?.contains('quick-reply-input') && active.value.trim())) return;
+            if (isPollingInbox || (active?.classList?.contains('quick-reply-input') && active.value.trim())) {
+                scheduleInboxPoll();
+                return;
+            }
             isPollingInbox = true;
             try {
                 const res = await fetch(`${cleanBase}mensajes/bandeja?_t=${Date.now()}`, { headers: ajaxHeaders, credentials: 'same-origin', cache: 'no-store' });
+                if (res.status === 429 || res.status >= 500) {
+                    inboxDelay = Math.min(15000, inboxDelay * 2);
+                    return;
+                }
                 if (!res.ok) return;
+                inboxDelay = 2000;
                 const data = await res.json();
                 if (data.status !== 'success' || !Array.isArray(data.conversaciones)) return;
 
@@ -318,6 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const newCard = document.createElement('div');
                         newCard.className = `card inbox-conv-card${conv.no_leidos > 0 ? ' has-unread' : ''}`;
                         newCard.dataset.convKey = conv.clave;
+                        const csrfIn = (csrfName && csrfHash) ? `<input type="hidden" name="${escapeHtml(csrfName)}" value="${escapeHtml(csrfHash)}">` : '';
                         const trxIn  = conv.transaccion_id ? `<input type="hidden" name="transaccion_id" value="${escapeHtml(conv.transaccion_id)}">` : '';
                         const trxTag = conv.codigo_operacion ? `<span class="badge badge-info">${escapeHtml(conv.codigo_operacion)}</span>` : '';
                         const polTag = conv.tipo_polimero ? `<span class="badge badge-secondary" style="margin-left:0.35rem;">${escapeHtml(conv.tipo_polimero)}</span>` : '';
@@ -332,7 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <div class="text-sec" style="margin-bottom:0.65rem;">Lote vinculado: <strong>${escapeHtml(conv.producto_nombre)}</strong>${polTag}</div>
                                     <div class="inbox-recent-messages inbox-last-msg">${renderRecentHtml(conv)}</div>
                                     <form class="quick-reply-form flex-row" action="${escapeHtml(sendUrl)}" method="POST" style="max-width:680px;">
-                                        ${trxIn}<input type="hidden" name="producto_id" value="${escapeHtml(conv.producto_id)}">
+                                        ${csrfIn}${trxIn}<input type="hidden" name="producto_id" value="${escapeHtml(conv.producto_id)}">
                                         <input type="hidden" name="receptor_id" value="${escapeHtml(conv.otra_empresa_id)}">
                                         <input type="text" name="mensaje" class="form-control quick-reply-input" placeholder="Respuesta rápida a ${escapeHtml(conv.otra_empresa_nombre)} (Enter para enviar)..." required minlength="1" maxlength="2000" style="flex:1;padding:0.45rem 0.75rem;">
                                         <button type="submit" class="btn btn-secondary btn-sm">Enviar</button>
@@ -347,10 +382,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         inboxList.prepend(newCard);
                     }
                 });
-            } catch {} finally { isPollingInbox = false; }
+            } catch {
+                inboxDelay = Math.min(15000, inboxDelay * 2);
+            } finally {
+                isPollingInbox = false;
+                scheduleInboxPoll();
+            }
         };
 
-        setInterval(pollInbox, 1200);
+        scheduleInboxPoll();
         subscribeSync(pollInbox);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) pollInbox(); });
     }
 });

@@ -59,6 +59,14 @@ $totalLote = (float) ($producto['cantidad_kg'] ?? 0) * (float) ($producto['preci
                 </p>
             <?php endif; ?>
             <p><strong>Descripción Técnica:</strong><br><?= nl2br(esc($producto['descripcion'] ?: 'Sin especificaciones adicionales.')) ?></p>
+            <?php if (!empty($producto['categoria_nombre_tecnico'])): ?>
+                <p class="text-sec">
+                    <strong>Clasificación SPI #<?= esc($producto['codigo_spi']) ?>:</strong>
+                    <?= esc($producto['categoria_nombre_tecnico']) ?> (<?= esc($producto['categoria_sigla']) ?>)
+                    · Densidad <?= number_format((float) $producto['densidad_g_cm3'], 3, ',', '.') ?> g/cm³
+                    · Factor CO₂ <?= number_format((float) $producto['factor_co2_kg'], 2, ',', '.') ?> kg/kg
+                </p>
+            <?php endif; ?>
         </div>
 
         <div class="card stack-sm">
@@ -107,6 +115,33 @@ $totalLote = (float) ($producto['cantidad_kg'] ?? 0) * (float) ($producto['preci
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+        </section>
+    <?php endif; ?>
+    <?php if (!empty($historialEstados)): ?>
+        <section class="card stack-sm">
+            <h2>Historial de Estados del Lote</h2>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Transición</th>
+                            <th>Responsable</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($historialEstados as $h): ?>
+                            <tr>
+                                <td class="text-muted"><?= !empty($h['created_at']) ? date('d/m/Y H:i', strtotime($h['created_at'])) : '—' ?></td>
+                                <td class="text-mono"><?= esc($h['estado_anterior']) ?> &rarr; <strong><?= esc($h['estado_nuevo']) ?></strong></td>
+                                <td><?= esc($h['usuario_nombre'] ?? 'Sistema') ?></td>
+                                <td class="text-sec"><?= esc($h['motivo'] ?: '—') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         </section>
     <?php endif; ?>
 </div>

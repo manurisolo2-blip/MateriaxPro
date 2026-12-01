@@ -7,7 +7,9 @@ $totalNoLeidos = $totalNoLeidos ?? array_sum(array_map(fn($c) => (int) ($c['no_l
 
 <div id="inboxContainer" class="container-lg stack-md"
      data-base-url="<?= site_url('/') ?>"
-     data-send-url="<?= site_url('mensajes/enviar') ?>">
+     data-send-url="<?= site_url('mensajes/enviar') ?>"
+     data-csrf-name="<?= esc(csrf_token()) ?>"
+     data-csrf-hash="<?= esc(csrf_hash()) ?>">
 
     <div class="page-header flex-between">
         <div>

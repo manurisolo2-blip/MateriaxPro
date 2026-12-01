@@ -19,7 +19,7 @@ class Paths
             foreach (['', 'cache', 'logs', 'session', 'uploads', 'debugbar'] as $sub) {
                 $dir = $sub === '' ? $targetDir : $targetDir . DIRECTORY_SEPARATOR . $sub;
                 if (!is_dir($dir)) {
-                    @mkdir($dir, 0777, true);
+                    @mkdir($dir, 0700, true);
                 }
             }
             $this->writableDirectory = $targetDir;

@@ -25,9 +25,13 @@ class App extends BaseConfig
         parent::__construct();
 
         if (isset($_SERVER['HTTP_HOST'])) {
+            $host = trim((string) $_SERVER['HTTP_HOST']);
+            if (!preg_match('/^(?:[a-zA-Z0-9.\-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?$/', $host)) {
+                return;
+            }
+
             $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-            $host = $_SERVER['HTTP_HOST'];
 
             if (getenv('VERCEL') || str_contains($host, ':8080')) {
                 $this->baseURL = ($isHttps ? 'https://' : 'http://') . $host . '/';

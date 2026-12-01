@@ -60,16 +60,27 @@ class Mensajes extends BaseController
             if ((int) $trx['comprador_id'] !== $userId && (int) $trx['vendedor_id'] !== $userId && !$this->isAdmin()) {
                 return $fail($isAjax ? 'Acceso denegado.' : 'Acceso denegado: no formas parte de esta operación.', 403, 'solicitudes');
             }
+            $productoId  = (int) $trx['producto_id'];
             $contraparte = ((int) $trx['comprador_id'] === $userId) ? (int) $trx['vendedor_id'] : (int) $trx['comprador_id'];
             if ($receptorId !== $contraparte && !$this->isAdmin()) {
                 $receptorId = $contraparte;
             }
-        } elseif (!$this->productoModel->find($productoId)) {
-            return $isAjax ? $fail('Lote no encontrado.', 404) : throw PageNotFoundException::forPageNotFound('Lote de polímero no encontrado.');
+        } else {
+            $producto = $this->productoModel->find($productoId);
+            if (!$producto) {
+                return $isAjax ? $fail('Lote no encontrado.', 404) : throw PageNotFoundException::forPageNotFound('Lote de polímero no encontrado.');
+            }
+            if ((int) $producto['user_id'] !== $userId && !$this->isAdmin()) {
+                $receptorId = (int) $producto['user_id'];
+            }
         }
 
         if ($receptorId === $userId) {
             return $fail('No puedes enviarte mensajes a tu propia cuenta.');
+        }
+        $destinatario = $this->userModel->find($receptorId);
+        if (!$destinatario || (($destinatario['estado'] ?? '') !== 'activo' && ($destinatario['rol'] ?? '') !== 'admin')) {
+            return $fail($destinatario ? 'Empresa destinataria no disponible.' : 'Empresa destinataria no encontrada.', $destinatario ? 403 : 404);
         }
 
         $insertId = $this->mensajeModel->insert([
@@ -255,7 +266,7 @@ class Mensajes extends BaseController
             }
         }
 
-        $rows = $b->where('mensajes_negociacion.id >', $ultimoId)->orderBy('mensajes_negociacion.id', 'ASC')->get()->getResultArray();
+        $rows = $b->where('mensajes_negociacion.id >', $ultimoId)->orderBy('mensajes_negociacion.id', 'ASC')->limit(100)->get()->getResultArray();
         $nuevos = $idsLeidos = [];
 
         foreach ($rows as $msg) {

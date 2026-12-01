@@ -18,7 +18,10 @@ $esAdmin = session()->get('rol') === 'admin';
             <h1 class="page-title">Inventario de Polímeros Industriales</h1>
             <p class="page-sub">Visualización de lotes de excedentes disponibles en la red.</p>
         </div>
-        <a href="<?= site_url('productos/crear') ?>" class="btn btn-primary">Publicar Lote</a>
+        <div class="flex-row">
+            <a href="<?= site_url('productos/categorias') ?>" class="btn btn-secondary">Catálogo Técnico SPI</a>
+            <a href="<?= site_url('productos/crear') ?>" class="btn btn-primary">Publicar Lote</a>
+        </div>
     </div>
 
     <div class="card">

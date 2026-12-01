@@ -8,7 +8,7 @@ class ProductoModel extends Model
 {
     protected $table         = 'productos';
     protected $allowedFields = [
-        'user_id', 'planta_id', 'nombre', 'tipo_polimero',
+        'user_id', 'planta_id', 'categoria_id', 'nombre', 'tipo_polimero',
         'cantidad_kg', 'precio_unitario', 'ubicacion', 'descripcion', 'estado',
     ];
     protected $useTimestamps = true;
@@ -21,6 +21,7 @@ class ProductoModel extends Model
         'ubicacion'       => 'required|min_length[2]|max_length[100]',
         'estado'          => 'required|in_list[Disponible,Reservado,Vendido]',
         'planta_id'       => 'permit_empty|is_natural_no_zero',
+        'categoria_id'    => 'permit_empty|is_natural_no_zero',
     ];
 
     protected $validationMessages = [
@@ -52,15 +53,27 @@ class ProductoModel extends Model
 
     public function getProductosConUsuario($id = null)
     {
+        $hasCategorias = $this->db->tableExists('categorias_polimero') && $this->db->fieldExists('categoria_id', 'productos');
+        $selectCat     = $hasCategorias
+            ? ', categorias_polimero.codigo_spi, categorias_polimero.sigla as categoria_sigla,
+               categorias_polimero.nombre_tecnico as categoria_nombre_tecnico,
+               categorias_polimero.densidad_g_cm3, categorias_polimero.temp_fusion_c,
+               categorias_polimero.factor_co2_kg, categorias_polimero.reciclabilidad'
+            : '';
+
         $builder = $this->select(
             'productos.*, usuarios.nombre as empresa_nombre, usuarios.email as empresa_email,
              usuarios.telefono as empresa_telefono, usuarios.cuit as empresa_cuit,
              plantas_industriales.nombre_planta, plantas_industriales.direccion as planta_direccion,
              plantas_industriales.localidad as planta_localidad, plantas_industriales.provincia as planta_provincia,
-             plantas_industriales.posee_bascula as planta_posee_bascula'
+             plantas_industriales.posee_bascula as planta_posee_bascula' . $selectCat
         )
             ->join('usuarios', 'usuarios.id = productos.user_id', 'left')
             ->join('plantas_industriales', 'plantas_industriales.id = productos.planta_id', 'left');
+
+        if ($hasCategorias) {
+            $builder->join('categorias_polimero', 'categorias_polimero.id = productos.categoria_id', 'left');
+        }
 
         return $id !== null
             ? $builder->where('productos.id', $id)->first()

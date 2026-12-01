@@ -17,7 +17,12 @@ class Exceptions extends BaseConfig
 
     public string $errorViewPath = APPPATH . 'Views/errors';
 
-    public array $sensitiveDataInTrace = [];
+    public array $sensitiveDataInTrace = [
+        'password', 'pass_confirm', 'current_password', 'new_password', 'confirm_password',
+        'MP_ACCESS_TOKEN', 'MERCADOPAGO_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET',
+        'POSTGRES_URL', 'POSTGRES_URL_NON_POOLING', 'SUPABASE_DB_URL', 'DATABASE_URL',
+        'DB_PASSWORD', 'MYSQL_PASSWORD', 'TIDB_PASSWORD', 'APP_AUTH_SECRET', 'encryption.key',
+    ];
 
     public bool $logDeprecations = true;
 

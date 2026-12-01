@@ -151,3 +151,17 @@ El proyecto está estructurado estrictamente bajo el patrón arquitectónico **M
 | Empresa / Admin | `admin@materiax.com` | `admin123` |
 
 *(También es posible crear nuevas cuentas desde el formulario de **Registro**)*.
+
+---
+
+## 💳 Hito Final: Pagos con Mercado Pago y Conexión Completa
+
+1. **SDK oficial integrado:** `mercadopago/dx-php` instalado vía Composer (`composer.json`).
+2. **Credenciales seguras en `.env`:** configurar `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY` y `MP_SANDBOX` en `.env` (usar `.env.example` como guía; `.env` no se sube a GitHub).
+3. **Flujo Checkout Pro:**
+   - Desde una solicitud de compra (`/solicitudes/ver/{id}` o `/solicitudes/enviadas`), el comprador inicia el pago mediante `POST /pagos/iniciar/{transaccionId}` ([Pagos.php](app/Controllers/Pagos.php)).
+   - El servidor genera la preferencia de Mercado Pago con datos reales de `transacciones` y `productos` y redirige al checkout oficial.
+   - Rutas de retorno `/pagos/aprobado/{id}`, `/pagos/rechazado/{id}` y `/pagos/pendiente/{id}` + webhook `/pagos/webhook` actualizan la tabla `pagos`, cierran la transacción (`completada`), marcan el lote como `Vendido`, registran trazabilidad en `auditoria_estados_lote` y emiten el certificado ambiental ISO 14044.
+4. **Seguridad y Tablas Conectadas:**
+   - Filtro global `csrf` activo en todos los formularios `POST` (exento únicamente `/pagos/webhook`), `AuthFilter` en `/pagos*` y `/productos/categorias`, y `AdminFilter` en `/estado-db`.
+   - Todas las tablas de la base (`usuarios`, `provincias`, `localidades`, `plantas_industriales`, `categorias_polimero`, `productos`, `auditoria_estados_lote`, `transacciones`, `certificados_ambientales`, `mensajes_negociacion` y `pagos`) están conectadas con sus modelos, controladores y vistas.

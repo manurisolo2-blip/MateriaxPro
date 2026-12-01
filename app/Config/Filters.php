@@ -20,6 +20,8 @@ class Filters extends BaseFilters
         'keepalive'     => \App\Filters\SessionKeepAliveFilter::class,
         'auth'          => \App\Filters\AuthFilter::class,
         'admin'         => \App\Filters\AdminFilter::class,
+        'ratelimit'     => \App\Filters\RateLimitFilter::class,
+        'secheaders'    => \App\Filters\SecurityHeadersFilter::class,
     ];
 
     public array $required = [
@@ -29,9 +31,22 @@ class Filters extends BaseFilters
 
     public array $globals = [
         'before' => ['keepalive'],
-        'after'  => [],
+        'after'  => ['secheaders'],
     ];
 
     public array $methods = [];
     public array $filters = [];
+
+    public function __construct()
+    {
+        parent::__construct();
+        if (ENVIRONMENT !== 'testing') {
+            $this->globals['before'] = [
+                'invalidchars',
+                'ratelimit',
+                'keepalive',
+                'csrf' => ['except' => ['pagos/webhook', 'pagos/webhook/*']],
+            ];
+        }
+    }
 }

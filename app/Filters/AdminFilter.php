@@ -27,6 +27,29 @@ class AdminFilter implements FilterInterface
             return redirect()->to(site_url('login'))
                 ->with('error', 'Debes iniciar sesión con una cuenta de administrador para acceder a esta sección.');
         }
+        if (ENVIRONMENT !== 'testing') {
+            $user = (new \App\Models\UserModel())->select('id, rol, estado')->find((int) $session->get('user_id'));
+            if (!$user || ($user['estado'] ?? '') !== 'activo') {
+                PersistentAuth::clear();
+                if ($isAjax) {
+                    return service('response')->setStatusCode(401)->setJSON([
+                        'status' => 'error', 'code' => 'account_inactive', 'message' => 'Cuenta inactiva.',
+                    ]);
+                }
+                return redirect()->to(site_url('login'))
+                    ->with('error', 'Tu cuenta fue suspendida o deshabilitada.');
+            }
+            if (($user['rol'] ?? '') !== 'admin') {
+                if ($isAjax) {
+                    return service('response')->setStatusCode(403)->setJSON([
+                        'status' => 'error', 'code' => 'forbidden', 'message' => 'Acceso denegado.',
+                    ]);
+                }
+                return redirect()->to(site_url('productos'))
+                    ->with('error', 'Acceso denegado: Esta sección es exclusiva para el administrador del sistema.');
+            }
+        }
+
         if ($session->get('rol') !== 'admin') {
             if ($isAjax) {
                 return service('response')->setStatusCode(403)->setJSON([

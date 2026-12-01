@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\{CertificadoModel, MensajeModel, ProductoModel, TransaccionModel, UserModel};
+use App\Models\{AuditoriaLoteModel, CertificadoModel, MensajeModel, PagoModel, ProductoModel, TransaccionModel, UserModel};
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -13,6 +13,8 @@ class Solicitudes extends BaseController
     protected UserModel $userModel;
     protected CertificadoModel $certificadoModel;
     protected MensajeModel $mensajeModel;
+    protected PagoModel $pagoModel;
+    protected AuditoriaLoteModel $auditoriaModel;
 
     public function __construct()
     {
@@ -21,6 +23,8 @@ class Solicitudes extends BaseController
         $this->userModel        = new UserModel();
         $this->certificadoModel = new CertificadoModel();
         $this->mensajeModel     = new MensajeModel();
+        $this->pagoModel        = new PagoModel();
+        $this->auditoriaModel   = new AuditoriaLoteModel();
     }
 
     public function index()
@@ -34,6 +38,7 @@ class Solicitudes extends BaseController
         return view('solicitudes/recibidas', [
             'pageTitle'   => 'Solicitudes Recibidas (Ventas) | MateriaX',
             'solicitudes' => $solicitudes,
+            'mapaPagos'   => $this->pagoModel->getMapaPagosPorTransacciones(array_column($solicitudes, 'id')),
             'pendientes'  => count(array_filter($solicitudes, static fn ($s) => $s['estado'] === 'solicitada')),
             'aprobadas'   => count(array_filter($solicitudes, static fn ($s) => $s['estado'] === 'aprobada')),
         ]);
@@ -41,9 +46,11 @@ class Solicitudes extends BaseController
 
     public function enviadas()
     {
+        $solicitudes = $this->transaccionModel->getSolicitudesEnviadas($this->userId());
         return view('solicitudes/enviadas', [
             'pageTitle'   => 'Mis Compras y Solicitudes Enviadas | MateriaX',
-            'solicitudes' => $this->transaccionModel->getSolicitudesEnviadas($this->userId()),
+            'solicitudes' => $solicitudes,
+            'mapaPagos'   => $this->pagoModel->getMapaPagosPorTransacciones(array_column($solicitudes, 'id')),
         ]);
     }
 
@@ -90,9 +97,9 @@ class Solicitudes extends BaseController
 
         $rules = [
             'producto_id'             => 'required|is_natural_no_zero',
-            'cantidad_kg'             => 'required|numeric|greater_than[0]',
-            'precio_unitario_pactado' => 'required|numeric|greater_than_equal_to[0]',
-            'costo_flete'             => 'permit_empty|numeric|greater_than_equal_to[0]',
+            'cantidad_kg'             => 'required|numeric|greater_than[0]|less_than_equal_to[10000000]',
+            'precio_unitario_pactado' => 'required|numeric|greater_than_equal_to[0]|less_than_equal_to[100000000]',
+            'costo_flete'             => 'permit_empty|numeric|greater_than_equal_to[0]|less_than_equal_to[100000000]',
             'modalidad_retiro'        => 'required|in_list[retiro_comprador_planta,entrega_vendedor,flete_convenido]',
             'observaciones'           => 'permit_empty|max_length[1000]',
         ];
@@ -110,6 +117,10 @@ class Solicitudes extends BaseController
         $precioKg   = (float) $this->request->getPost('precio_unitario_pactado');
         $costoFlete = (float) ($this->request->getPost('costo_flete') ?: 0);
         $subtotal   = round($cantidadKg * $precioKg, 2);
+        $montoTotal = round($subtotal + $costoFlete, 2);
+        if (!is_finite($subtotal) || !is_finite($montoTotal)) {
+            return redirect()->back()->withInput()->with('error', 'Los montos ingresados exceden el rango operativo.');
+        }
         $codigoOp   = $this->transaccionModel->generarCodigoOperacion();
 
         $ok = $this->transaccionModel->insert([
@@ -122,7 +133,7 @@ class Solicitudes extends BaseController
             'precio_unitario_pactado' => $precioKg,
             'subtotal'                => $subtotal,
             'costo_flete'             => $costoFlete,
-            'monto_total'             => round($subtotal + $costoFlete, 2),
+            'monto_total'             => $montoTotal,
             'modalidad_retiro'        => $this->request->getPost('modalidad_retiro'),
             'estado'                  => 'solicitada',
             'observaciones'           => trim((string) $this->request->getPost('observaciones')),
@@ -160,6 +171,7 @@ class Solicitudes extends BaseController
             'userId'      => $userId,
             'receptorId'  => $receptorId,
             'certificado' => $this->certificadoModel->where('transaccion_id', $trx['id'])->first(),
+            'ultimoPago'  => $this->pagoModel->getUltimoPagoTransaccion((int) $trx['id']),
             'mensajes'    => $this->mensajeModel->getMensajesPorTransaccion((int) $trx['id']),
         ]);
     }
@@ -178,12 +190,26 @@ class Solicitudes extends BaseController
 
         $accion = $this->request->getPost('accion');
         if ($accion === 'aceptar') {
+            $prodActual = $this->productoModel->find($trx['producto_id']);
+            if (!$prodActual || ($prodActual['estado'] ?? '') !== 'Disponible') {
+                $estadoLote = $prodActual['estado'] ?? 'No disponible';
+                return redirect()->to(site_url("solicitudes/ver/{$id}"))
+                    ->with('error', "No se puede aprobar esta solicitud porque el lote ya no se encuentra disponible (Estado actual: {$estadoLote}).");
+            }
             $this->transaccionModel->update($id, ['estado' => 'aprobada', 'fecha_acuerdo' => date('Y-m-d H:i:s')]);
             $this->productoModel->update($trx['producto_id'], ['estado' => 'Reservado']);
+            $this->auditoriaModel->registrarCambio(
+                (int) $trx['producto_id'],
+                $this->userId(),
+                (string) ($prodActual['estado'] ?? 'Disponible'),
+                'Reservado',
+                "Solicitud {$trx['codigo_operacion']} aprobada por el vendedor",
+                $this->request?->getIPAddress()
+            );
 
             $cert = $this->certificadoModel->emitirParaTransaccion(
                 array_merge($trx, ['estado' => 'aprobada']),
-                $this->productoModel->find($trx['producto_id']) ?? []
+                $prodActual
             );
 
             $mensaje = "¡Solicitud {$trx['codigo_operacion']} ACEPTADA! El lote quedó en estado 'Reservado'" . (

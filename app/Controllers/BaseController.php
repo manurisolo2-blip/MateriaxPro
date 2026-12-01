@@ -98,9 +98,9 @@ abstract class BaseController extends Controller
     {
         $provInput   = trim((string) ($raw['provincia'] ?? ''));
         $ciudadInput = trim((string) ($raw['ciudad'] ?? ''));
-        $geo         = (new LocalidadModel())->resolverEnProvincia($provInput, $ciudadInput);
+        $geo         = (new LocalidadModel())->resolverRegistroEnProvincia($provInput, $ciudadInput);
 
-        return [
+        $data = [
             'nombre'    => EmpresaRules::normalizeWhitespace((string) ($raw['nombre'] ?? '')),
             'cuit'      => EmpresaRules::formatCuit((string) ($raw['cuit'] ?? '')),
             'telefono'  => EmpresaRules::normalizeWhitespace((string) ($raw['telefono'] ?? '')),
@@ -109,5 +109,18 @@ abstract class BaseController extends Controller
             'ciudad'    => $geo['ciudad'] ?? $ciudadInput,
             'direccion' => EmpresaRules::normalizeWhitespace((string) ($raw['direccion'] ?? '')),
         ];
+
+        if (!empty($geo['id'])) {
+            try {
+                $db = \Config\Database::connect();
+                if ($db->tableExists('usuarios') && $db->fieldExists('localidad_id', 'usuarios')) {
+                    $data['localidad_id'] = (int) $geo['id'];
+                }
+            } catch (\Throwable) {
+                // Esquema mínimo en tests aislados sin columna localidad_id
+            }
+        }
+
+        return $data;
     }
 }

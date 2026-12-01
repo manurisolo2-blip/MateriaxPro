@@ -1,13 +1,14 @@
 <?php
 
 // Punto de entrada para despliegue serverless en Vercel
-foreach (['VERCEL' => '1', 'CI_ENVIRONMENT' => getenv('CI_ENVIRONMENT') ?: 'development'] as $k => $v) {
+foreach (['VERCEL' => '1', 'CI_ENVIRONMENT' => getenv('CI_ENVIRONMENT') ?: 'production'] as $k => $v) {
     putenv("{$k}={$v}");
     $_ENV[$k] = $_SERVER[$k] = $v;
 }
 
-@ini_set('session.gc_maxlifetime', '31536000');
-@ini_set('session.cookie_lifetime', '31536000');
+@ini_set('display_errors', '0');
+@ini_set('session.gc_maxlifetime', '28800');
+@ini_set('session.cookie_lifetime', '28800');
 
 $setEnv = static function (string $key, string $val): void {
     putenv("{$key}={$val}");
@@ -22,7 +23,7 @@ $targetDir = rtrim((!empty($tmp) && is_dir($tmp)) ? $tmp : '/tmp', '\\/') . DIRE
 foreach (['', 'cache', 'logs', 'session', 'uploads', 'debugbar'] as $sub) {
     $dir = $sub === '' ? $targetDir : $targetDir . DIRECTORY_SEPARATOR . $sub;
     if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
+        @mkdir($dir, 0700, true);
     }
 }
 
@@ -51,13 +52,15 @@ $ensureSchemaAndSeed = static function (PDO $pdo, string $driver): void {
     ][$driver];
 
     $tables = [
-        "usuarios ({$d['pk']}, nombre VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL UNIQUE, password VARCHAR(255) NOT NULL, cuit VARCHAR(20) NOT NULL, telefono VARCHAR(30) NOT NULL, rubro VARCHAR(100) DEFAULT NULL, ciudad VARCHAR(100) DEFAULT NULL, provincia VARCHAR(100) DEFAULT NULL, direccion VARCHAR(150) DEFAULT NULL, rol VARCHAR(50) NOT NULL DEFAULT 'empresa', estado VARCHAR(20) NOT NULL DEFAULT 'activo', created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']}, ultimo_login {$d['ts']} DEFAULT NULL)",
-        "plantas_industriales ({$d['pk']}, empresa_id {$d['int']} NOT NULL, nombre_planta VARCHAR(100) NOT NULL, direccion VARCHAR(150) NOT NULL, localidad VARCHAR(100) NOT NULL, provincia VARCHAR(100) NOT NULL DEFAULT 'Córdoba', coordenadas_gps VARCHAR(50) DEFAULT NULL, posee_bascula {$d['tiny']} NOT NULL DEFAULT 1, capacidad_carga_camiones VARCHAR(50) DEFAULT 'Hasta 45 Ton', contacto_responsable VARCHAR(100) DEFAULT NULL, telefono_planta VARCHAR(30) DEFAULT NULL, activa {$d['tiny']} NOT NULL DEFAULT 1, created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']})",
+        "usuarios ({$d['pk']}, localidad_id {$d['int']} DEFAULT NULL, nombre VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL UNIQUE, password VARCHAR(255) NOT NULL, cuit VARCHAR(20) NOT NULL, telefono VARCHAR(30) NOT NULL, rubro VARCHAR(100) DEFAULT NULL, ciudad VARCHAR(100) DEFAULT NULL, provincia VARCHAR(100) DEFAULT NULL, direccion VARCHAR(150) DEFAULT NULL, rol VARCHAR(50) NOT NULL DEFAULT 'empresa', estado VARCHAR(20) NOT NULL DEFAULT 'activo', created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']}, ultimo_login {$d['ts']} DEFAULT NULL)",
+        "plantas_industriales ({$d['pk']}, empresa_id {$d['int']} NOT NULL, localidad_id {$d['int']} DEFAULT NULL, nombre_planta VARCHAR(100) NOT NULL, direccion VARCHAR(150) NOT NULL, localidad VARCHAR(100) NOT NULL, provincia VARCHAR(100) NOT NULL DEFAULT 'Córdoba', coordenadas_gps VARCHAR(50) DEFAULT NULL, posee_bascula {$d['tiny']} NOT NULL DEFAULT 1, capacidad_carga_camiones VARCHAR(50) DEFAULT 'Hasta 45 Ton', contacto_responsable VARCHAR(100) DEFAULT NULL, telefono_planta VARCHAR(30) DEFAULT NULL, activa {$d['tiny']} NOT NULL DEFAULT 1, created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']})",
         "productos ({$d['pk']}, user_id {$d['int']} NOT NULL, planta_id {$d['int']} DEFAULT NULL, categoria_id {$d['int']} DEFAULT NULL, nombre VARCHAR(150) NOT NULL, tipo_polimero VARCHAR(50) NOT NULL, cantidad_kg {$d['dec']}(10,2) NOT NULL, cantidad_disp_kg {$d['dec']}(10,2) DEFAULT NULL, precio_unitario {$d['dec']}(10,2) NOT NULL, ubicacion VARCHAR(100) NOT NULL, descripcion TEXT DEFAULT NULL, estado VARCHAR(20) NOT NULL DEFAULT 'Disponible', presentacion VARCHAR(50) DEFAULT 'scrap_molido', color VARCHAR(50) DEFAULT 'Negro', fluidez_mfi {$d['dec']}(6,2) DEFAULT NULL, contaminacion_pct {$d['dec']}(5,2) DEFAULT 0.00, pedido_minimo_kg {$d['dec']}(10,2) DEFAULT 100.00, moneda VARCHAR(10) DEFAULT 'ARS', acondicionamiento VARCHAR(100) DEFAULT 'Big Bags de 1.000 kg', created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']})",
         "transacciones ({$d['pk']}, codigo_operacion VARCHAR(20) NOT NULL UNIQUE, producto_id {$d['int']} NOT NULL, comprador_id {$d['int']} NOT NULL, vendedor_id {$d['int']} NOT NULL, planta_origen_id {$d['int']} DEFAULT NULL, cantidad_kg {$d['dec']}(10,2) NOT NULL, precio_unitario_pactado {$d['dec']}(10,2) NOT NULL, subtotal {$d['dec']}(12,2) NOT NULL, costo_flete {$d['dec']}(10,2) NOT NULL DEFAULT 0.00, monto_total {$d['dec']}(12,2) NOT NULL, modalidad_retiro VARCHAR(50) NOT NULL DEFAULT 'retiro_comprador_planta', estado VARCHAR(50) NOT NULL DEFAULT 'solicitada', ticket_balanza_kg {$d['dec']}(10,2) DEFAULT NULL, numero_remito VARCHAR(50) DEFAULT NULL, observaciones TEXT DEFAULT NULL, fecha_solicitud {$d['ts']} NOT NULL DEFAULT CURRENT_TIMESTAMP, fecha_acuerdo {$d['ts']} DEFAULT NULL, fecha_despacho {$d['ts']} DEFAULT NULL, fecha_cierre {$d['ts']} DEFAULT NULL)",
         "certificados_ambientales ({$d['pk']}, codigo_certificado VARCHAR(40) NOT NULL UNIQUE, transaccion_id {$d['int']} NOT NULL UNIQUE, generadora_id {$d['int']} NOT NULL, revalorizadora_id {$d['int']} NOT NULL, kg_recuperados {$d['dec']}(10,2) NOT NULL, co2_evitado_kg {$d['dec']}(10,2) NOT NULL, mwh_ahorrado {$d['dec']}(10,2) NOT NULL DEFAULT 0.00, norma_referencia VARCHAR(100) NOT NULL DEFAULT 'Economía Circular / Protocolo GHG Alcance 3', fecha_emision {$d['ts']} NOT NULL DEFAULT CURRENT_TIMESTAMP, firmado_digitalmente {$d['tiny']} NOT NULL DEFAULT 1)",
         "mensajes_negociacion ({$d['pk']}, producto_id {$d['int']} NOT NULL, transaccion_id {$d['int']} DEFAULT NULL, emisor_id {$d['int']} NOT NULL, receptor_id {$d['int']} NOT NULL, mensaje TEXT NOT NULL, leido {$d['tiny']} NOT NULL DEFAULT 0, fecha_lectura {$d['ts']} DEFAULT NULL, created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP)",
         "categorias_polimero ({$d['pk']}, codigo_spi {$d['int']} NOT NULL, sigla VARCHAR(10) NOT NULL UNIQUE, nombre_tecnico VARCHAR(100) NOT NULL, densidad_g_cm3 {$d['dec']}(5,3) NOT NULL, temp_fusion_c {$d['int']} DEFAULT NULL, factor_co2_kg {$d['dec']}(4,2) NOT NULL DEFAULT 1.85, reciclabilidad VARCHAR(20) NOT NULL DEFAULT 'alta', descripcion_tecnica TEXT DEFAULT NULL, activo {$d['tiny']} NOT NULL DEFAULT 1)",
+        "auditoria_estados_lote ({$d['pk']}, producto_id {$d['int']} NOT NULL, usuario_id {$d['int']} NOT NULL, estado_anterior VARCHAR(30) NOT NULL, estado_nuevo VARCHAR(30) NOT NULL, motivo VARCHAR(255) DEFAULT NULL, ip_address VARCHAR(45) DEFAULT NULL, created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP)",
+        "pagos ({$d['pk']}, codigo_pago VARCHAR(30) NOT NULL UNIQUE, transaccion_id {$d['int']} NOT NULL, comprador_id {$d['int']} NOT NULL, vendedor_id {$d['int']} NOT NULL, mp_preference_id VARCHAR(120) DEFAULT NULL, mp_payment_id VARCHAR(80) DEFAULT NULL, mp_merchant_order_id VARCHAR(80) DEFAULT NULL, referencia_externa VARCHAR(40) NOT NULL, monto {$d['dec']}(12,2) NOT NULL, moneda VARCHAR(10) NOT NULL DEFAULT 'ARS', estado VARCHAR(30) NOT NULL DEFAULT 'iniciado', mp_status VARCHAR(40) DEFAULT NULL, mp_status_detail VARCHAR(100) DEFAULT NULL, metodo_pago VARCHAR(60) DEFAULT NULL, fecha_pago {$d['ts']} DEFAULT NULL, created_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP, updated_at {$d['ts']} DEFAULT CURRENT_TIMESTAMP{$d['tsU']})",
     ];
     if ($driver === 'sqlite') {
         $tables[] = "provincias ({$d['pk']}, provincia VARCHAR(255) NOT NULL)";
@@ -66,11 +69,21 @@ $ensureSchemaAndSeed = static function (PDO $pdo, string $driver): void {
     foreach ($tables as $ddl) {
         $pdo->exec("CREATE TABLE IF NOT EXISTS {$ddl}{$d['opt']};");
     }
-    if ($driver === 'sqlite') {
-        try {
-            $pdo->query('SELECT planta_id FROM productos LIMIT 1');
-        } catch (Throwable) {
-            $pdo->exec('ALTER TABLE productos ADD COLUMN planta_id INTEGER DEFAULT NULL');
+    if ($driver === 'pgsql') {
+        $pdo->exec('ALTER TABLE productos ADD COLUMN IF NOT EXISTS planta_id INTEGER DEFAULT NULL');
+        $pdo->exec('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS localidad_id INTEGER DEFAULT NULL');
+        $pdo->exec('ALTER TABLE plantas_industriales ADD COLUMN IF NOT EXISTS localidad_id INTEGER DEFAULT NULL');
+    } elseif ($driver === 'sqlite') {
+        foreach ([
+            ['productos', 'planta_id', 'INTEGER DEFAULT NULL'],
+            ['usuarios', 'localidad_id', 'INTEGER DEFAULT NULL'],
+            ['plantas_industriales', 'localidad_id', 'INTEGER DEFAULT NULL'],
+        ] as [$tblCheck, $colCheck, $colDef]) {
+            try {
+                $pdo->query("SELECT {$colCheck} FROM {$tblCheck} LIMIT 1");
+            } catch (Throwable) {
+                $pdo->exec("ALTER TABLE {$tblCheck} ADD COLUMN {$colCheck} {$colDef}");
+            }
         }
     }
 
@@ -82,8 +95,6 @@ $ensureSchemaAndSeed = static function (PDO $pdo, string $driver): void {
                 [2, 'Industrias Plásticas Río III', 'rio3@plastico.com', '$2y$10$tN23Ye.DfVln6.k/m7mGnOiVn141EczoDwIre6tndR62c0wZV/1YC', '30-71123456-9', '+54 3571 430000', null, null, null, null, 'empresa', 'activo', '2026-09-16 19:45:44', '2026-09-16 19:45:44', null],
                 [3, 'Plásticos del Valle Renovado S.A.', 'plastec4708@argentina.com', '$2y$10$6ssHN5X0hsCZ/PsxRmHHZ.e5j2HHp1YzLfxLQ79f/7D4HQmd..dPi', '30-71884708-2', '+54 3571 888888', 'Reciclado & Granza', 'Almafuerte', 'Córdoba', 'Ruta 36 Km 115', 'empresa', 'activo', '2026-09-22 19:46:58', '2026-09-22 19:47:00', '2026-09-22 19:47:00'],
                 [4, 'Administrador General MateriaX', 'myadminpro@gmail.com', '$2y$12$Z3IsqEqgyyjuMraeBb/./enYfY3KaHNmyznQNv7LdqoW3aVA/0Nfa', '20-00000000-0', '+54 3571 00-0000', 'Administración Central', 'Río Tercero', 'Córdoba', 'Sede Central MateriaX', 'admin', 'activo', '2026-09-22 20:31:35', '2026-09-22 22:02:31', '2026-09-22 22:02:31'],
-                [5, 'plasticoss', 'manurisolo2@gmail.com', '$2y$10$VoEZdsFNVtoQcDOr6q52FOhfe0RmDuLR3ns8KkcngfowtFPc0T3MK', '23492887269', '3571435390', 'Soplado de Cuerpos Huecos', 'riotercrereo', 'Córdoba', 'mm', 'empresa', 'activo', '2026-09-22 20:56:09', '2026-09-22 20:56:09', '2026-09-22 20:56:09'],
-                [6, 'Industrias pro', 'boongraxd@gmail.com', '$2y$10$D186hUo7jNvi4rHde.6JfOFRlIupy95DRLVsjYJVCpQGBuVTJbz3e', '23492887269', '3571345390', 'Compuestos & Masterbatch', 'rio tercero', 'Córdoba', 'aca en la 2 de arbil', 'empresa', 'activo', '2026-09-22 21:54:26', '2026-09-22 21:54:26', '2026-09-22 21:54:26'],
             ],
         ],
         'plantas_industriales' => [
@@ -113,6 +124,7 @@ $ensureSchemaAndSeed = static function (PDO $pdo, string $driver): void {
                 [5, 5, 'PP', 'Polipropileno Homopolímero / Copolímero', 0.905, 165, 1.85, 'alta', 'Inyección automotriz, envases de pared delgada, big bags y fibras.', 1],
                 [6, 6, 'PS', 'Poliestireno Alto Impacto (HIPS / EPS)', 1.050, 240, 1.75, 'media', 'Termoformado de bandejas, aislación térmica y bazar.', 1],
                 [7, 7, 'ABS', 'Acrilonitrilo Butadieno Estireno', 1.060, 220, 2.50, 'especial', 'Polímero de ingeniería para carcasas electrodomésticas y automoción.', 1],
+                [8, 7, 'PA', 'Poliamida / Nylon', 1.140, 220, 2.30, 'especial', 'Poliamida técnica para engranajes, autopartes y piezas sometidas a fricción.', 1],
             ],
         ],
     ];
@@ -127,7 +139,7 @@ $ensureSchemaAndSeed = static function (PDO $pdo, string $driver): void {
     }
 
     if ($driver === 'pgsql') {
-        foreach (['usuarios', 'plantas_industriales', 'productos', 'transacciones', 'certificados_ambientales', 'mensajes_negociacion', 'categorias_polimero'] as $tbl) {
+        foreach (['usuarios', 'plantas_industriales', 'productos', 'transacciones', 'certificados_ambientales', 'mensajes_negociacion', 'categorias_polimero', 'auditoria_estados_lote', 'pagos'] as $tbl) {
             $pdo->exec("SELECT setval(pg_get_serial_sequence('{$tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {$tbl}), 1), true);");
         }
     }
@@ -163,7 +175,7 @@ if (!empty($pgHost)) {
     $pgMarker = $targetDir . DIRECTORY_SEPARATOR . '.pg_init_' . md5($pgHost . ($pgName ?? 'postgres'));
     if (is_file($pgDown) && (time() - (int) @filemtime($pgDown)) < 60) {
         $setEnv('MATERIAX_PG_UNAVAILABLE', '1');
-        $setEnv('MATERIAX_PG_ERROR', trim((string) @file_get_contents($pgDown)) ?: 'PostgreSQL no disponible temporalmente.');
+        $setEnv('MATERIAX_PG_ERROR', 'PostgreSQL no disponible temporalmente.');
         $pgHost = null;
     } else {
         try {
@@ -183,12 +195,12 @@ if (!empty($pgHost)) {
             $setEnv('MATERIAX_PG_VERIFIED', '1');
         } catch (Throwable $e) {
             error_log('Supabase PostgreSQL initialization error: ' . $e->getMessage());
-            @file_put_contents($pgDown, $e->getMessage());
+            @file_put_contents($pgDown, (string) time());
             if (is_file($pgMarker)) {
                 @unlink($pgMarker);
             }
             $setEnv('MATERIAX_PG_UNAVAILABLE', '1');
-            $setEnv('MATERIAX_PG_ERROR', $e->getMessage());
+            $setEnv('MATERIAX_PG_ERROR', 'Error de conexión al motor remoto; usando respaldo seguro.');
             $pgHost = null;
         }
     }
@@ -215,7 +227,7 @@ if (!empty($cloudHost) && empty($pgHost)) {
     $cloudMarker = $targetDir . DIRECTORY_SEPARATOR . '.cloud_init_' . md5($cloudHost . ($cloudName ?? ''));
     if (is_file($cloudDown) && (time() - (int) @filemtime($cloudDown)) < 60) {
         $setEnv('MATERIAX_CLOUD_UNAVAILABLE', '1');
-        $setEnv('MATERIAX_CLOUD_ERROR', trim((string) @file_get_contents($cloudDown)) ?: 'MySQL en la nube no disponible temporalmente.');
+        $setEnv('MATERIAX_CLOUD_ERROR', 'MySQL en la nube no disponible temporalmente.');
         $cloudHost = null;
     } else {
         try {
@@ -223,9 +235,11 @@ if (!empty($cloudHost) && empty($pgHost)) {
             if ($resolveEnv(['DB_SSL']) || $resolveEnv(['TIDB_HOST']) || str_contains(($dbUrl ?? '') . $cloudHost, 'tidbcloud.com')) {
                 $ca = realpath(__DIR__ . '/../writable/cacert.pem');
                 if ($ca && file_exists($ca)) {
-                    $opts[PDO::MYSQL_ATTR_SSL_CA] = $ca;
+                    $opts[PDO::MYSQL_ATTR_SSL_CA]                 = $ca;
+                    $opts[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+                } else {
+                    $opts[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
                 }
-                $opts[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
             }
             $pdo = new PDO(
                 'mysql:host=' . $cloudHost . ';port=' . ($cloudPort ?: 4000) . ';dbname=' . ($cloudName ?: ($resolveEnv(['TIDB_HOST']) ? 'test' : 'materiax_db')) . ';charset=utf8mb4',
@@ -243,12 +257,12 @@ if (!empty($cloudHost) && empty($pgHost)) {
             $setEnv('MATERIAX_CLOUD_VERIFIED', '1');
         } catch (Throwable $e) {
             error_log('Cloud database initialization error: ' . $e->getMessage());
-            @file_put_contents($cloudDown, $e->getMessage());
+            @file_put_contents($cloudDown, (string) time());
             if (is_file($cloudMarker)) {
                 @unlink($cloudMarker);
             }
             $setEnv('MATERIAX_CLOUD_UNAVAILABLE', '1');
-            $setEnv('MATERIAX_CLOUD_ERROR', $e->getMessage());
+            $setEnv('MATERIAX_CLOUD_ERROR', 'Error de conexión al motor remoto; usando respaldo seguro.');
             $cloudHost = null;
         }
     }

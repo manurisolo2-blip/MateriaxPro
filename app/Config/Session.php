@@ -13,19 +13,19 @@ class Session extends BaseConfig
 
     public string $cookieName = 'ci_session';
 
-    public int $expiration = 31536000;
+    public int $expiration = 28800;
 
     public string $savePath = WRITEPATH . 'session';
 
     public bool $matchIP = false;
 
-    public int $timeToUpdate = 2592000;
+    public int $timeToUpdate = 900;
 
-    public bool $regenerateDestroy = false;
+    public bool $regenerateDestroy = true;
 
     public ?string $DBGroup = null;
 
     public int $lockRetryInterval = 100_000;
 
-    public int $lockMaxRetries = 300;
+    public int $lockMaxRetries = 50;
 }

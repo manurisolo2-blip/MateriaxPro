@@ -8,11 +8,9 @@ $routes->get('/', 'Home::index');
 $routes->get('estado-db', static function () {
     $db = \Config\Database::connect();
     try {
-        $users = $db->table('usuarios')->select('id, nombre, email, rol, estado, created_at')->get()->getResultArray();
-        $total = count($users);
+        $total = (int) $db->table('usuarios')->countAllResults();
         $ok    = true;
     } catch (\Throwable $e) {
-        $users = ['error' => $e->getMessage()];
         $total = 0;
         $ok    = false;
     }
@@ -21,40 +19,35 @@ $routes->get('estado-db', static function () {
     $persistent = in_array($driver, ['Postgre', 'MySQLi'], true);
     $engineName = $driver === 'Postgre' ? 'Supabase PostgreSQL' : 'MySQL';
     $prevAlert  = \Config\Database::resolveEnv(['MATERIAX_PG_ERROR', 'MATERIAX_CLOUD_ERROR']);
-    $envCheck   = static fn (array $keys, int $len = 18): string => ($v = \Config\Database::resolveEnv($keys))
-        ? 'CONFIGURADA (' . substr($v, 0, $len) . '...)'
-        : 'NO DEFINIDA';
+    $envCheck   = static fn (array $keys): string => \Config\Database::resolveEnv($keys) ? 'DEFINIDA' : 'NO DEFINIDA';
 
     return service('response')->setJSON([
         'sistema'  => 'MateriaX Pro - Diagnostico de Base de Datos y Persistencia',
         'ambiente' => [
-            'plataforma'     => \Config\Database::resolveEnv(['VERCEL']) ? 'Vercel Serverless' : 'Servidor Local (XAMPP / Dedicado)',
-            'driver_activo'  => $driver,
-            'host_conectado' => $persistent ? $db->hostname : '(Archivo local SQLite en contenedor)',
-            'base_datos'     => $db->database,
-            'persistencia'   => $persistent ? "PERMANENTE (Nube - {$engineName})" : 'TEMPORAL (SQLite de respaldo)',
+            'plataforma'    => \Config\Database::resolveEnv(['VERCEL']) ? 'Vercel Serverless' : 'Servidor Local (XAMPP / Dedicado)',
+            'driver_activo' => $driver,
+            'base_datos'    => $persistent ? 'Base de datos configurada' : 'SQLite local',
+            'persistencia'  => $persistent ? "PERMANENTE ({$engineName})" : 'TEMPORAL (SQLite de respaldo)',
         ],
         'variables_entorno' => [
-            'POSTGRES_URL'  => $envCheck(['POSTGRES_URL_NON_POOLING', 'POSTGRES_URL', 'SUPABASE_DB_URL']),
-            'POSTGRES_HOST' => $envCheck(['POSTGRES_HOST', 'SUPABASE_HOST']),
-            'DATABASE_URL'  => $envCheck(['DATABASE_URL', 'TIDB_URL']),
-            'TIDB_HOST'     => $envCheck(['TIDB_HOST'], 15),
-            'DB_HOST'       => $envCheck(['DB_HOST', 'MYSQL_HOST', 'MYSQLHOST'], 15),
+            'POSTGRES_URL'    => $envCheck(['POSTGRES_URL_NON_POOLING', 'POSTGRES_URL', 'SUPABASE_DB_URL']),
+            'POSTGRES_HOST'   => $envCheck(['POSTGRES_HOST', 'SUPABASE_HOST']),
+            'DATABASE_URL'    => $envCheck(['DATABASE_URL', 'TIDB_URL']),
+            'TIDB_HOST'       => $envCheck(['TIDB_HOST']),
+            'DB_HOST'         => $envCheck(['DB_HOST', 'MYSQL_HOST', 'MYSQLHOST']),
+            'MP_ACCESS_TOKEN' => $envCheck(['MP_ACCESS_TOKEN', 'MERCADOPAGO_ACCESS_TOKEN']),
         ],
         'estado_persistencia' => [
             'operativa'                                    => $ok,
             'los_usuarios_se_mantienen_tras_actualizacion' => $persistent,
             'alerta_conexion_previa'                       => $prevAlert,
             'diagnostico' => $persistent
-                ? "Base de datos en la nube ({$engineName}) conectada exitosamente. Las cuentas, lotes y mensajes son 100% permanentes y no se borraran con ninguna actualizacion."
-                : ($prevAlert
-                    ? 'Respaldo SQLite activo: PostgreSQL/MySQL en la nube no responde (proyecto Supabase pausado, eliminado o credenciales desactualizadas). El sistema sigue funcionando en SQLite temporal; actualiza POSTGRES_URL o reactiva el proyecto en Supabase para persistencia permanente.'
-                    : 'Operando en SQLite local/temporal. Conecta Supabase o MySQL en Vercel Environment Variables para persistencia permanente en la nube.'),
+                ? "Base de datos ({$engineName}) conectada exitosamente."
+                : 'Operando en SQLite local de respaldo.',
         ],
-        'metricas'                     => ['total_usuarios_en_base' => $total],
-        'ultimos_usuarios_registrados' => is_array($users) && $ok ? array_slice($users, -10) : $users,
+        'metricas' => ['total_usuarios_en_base' => $total],
     ]);
-});
+}, ['filter' => 'admin']);
 
 // Autenticación y registro
 $routes->get('login', 'Auth::login');
@@ -109,8 +102,21 @@ $routes->group('mensajes', ['filter' => 'auth'], static function ($routes) {
     $routes->get('ver/(:num)', 'Mensajes::ver/$1');
 });
 
+// Webhook público de Mercado Pago (exento de AuthFilter y CSRF)
+$routes->post('pagos/webhook', 'Pagos::webhook');
+
+$routes->group('pagos', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Pagos::index');
+    $routes->post('iniciar/(:num)', 'Pagos::iniciar/$1');
+    $routes->get('aprobado/(:num)', 'Pagos::aprobado/$1');
+    $routes->get('rechazado/(:num)', 'Pagos::rechazado/$1');
+    $routes->get('pendiente/(:num)', 'Pagos::pendiente/$1');
+    $routes->get('ver/(:num)', 'Pagos::ver/$1');
+});
+
 $routes->group('productos', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Productos::index');
+    $routes->get('categorias', 'Productos::categorias');
     $routes->get('crear', 'Productos::crear');
     $routes->post('guardar', 'Productos::guardar');
     $routes->get('ver/(:num)', 'Productos::ver/$1');

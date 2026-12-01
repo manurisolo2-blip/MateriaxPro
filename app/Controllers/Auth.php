@@ -42,10 +42,21 @@ class Auth extends BaseController
 
         $email    = strtolower(trim((string) $this->request->getPost('email')));
         $password = (string) $this->request->getPost('password');
+        $lockKey  = 'login_lock_' . md5($email . '|' . $this->request->getIPAddress());
+        $failKey  = 'login_fail_' . md5($email . '|' . $this->request->getIPAddress());
+
+        if (ENVIRONMENT !== 'testing' && cache($lockKey)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Demasiados intentos fallidos para esta cuenta. Esperá unos minutos antes de reintentar.');
+        }
+
         $model    = $this->getModel();
         $user     = $model->findByEmail($email);
 
         if (!$user) {
+            if (ENVIRONMENT !== 'testing' && !service('throttler')->check($failKey, 5, 300)) {
+                cache()->save($lockKey, 1, max(60, (int) service('throttler')->getTokenTime()));
+            }
             return redirect()->back()->withInput()->with('error', 'El correo electrónico no se encuentra registrado en la red MateriaX. Si aún no eres miembro, puedes registrar tu empresa.');
         }
 
@@ -59,7 +70,14 @@ class Auth extends BaseController
         }
 
         if (!password_verify($password, $user['password']) && !password_verify(trim($password), $user['password'])) {
+            if (ENVIRONMENT !== 'testing' && !service('throttler')->check($failKey, 5, 300)) {
+                cache()->save($lockKey, 1, max(60, (int) service('throttler')->getTokenTime()));
+            }
             return redirect()->back()->withInput()->with('error', 'La contraseña ingresada es incorrecta. Por favor verifica tus credenciales e inténtalo nuevamente.');
+        }
+
+        if (ENVIRONMENT !== 'testing') {
+            cache()->delete($lockKey);
         }
 
         $model->updateLastLogin((int) $user['id']);
@@ -78,7 +96,7 @@ class Auth extends BaseController
             'isLoggedIn' => true,
         ];
         session()->set($sessionData);
-        PersistentAuth::persistUser($sessionData);
+        PersistentAuth::persistUser($sessionData, (string) $user['password']);
 
         $esAdmin = ($user['rol'] === 'admin');
         $tipo    = $esAdmin ? 'Panel de Administración' : 'Panel de Empresa';
@@ -105,15 +123,19 @@ class Auth extends BaseController
     public function localidades($provinciaId = null)
     {
         $id         = $provinciaId ? (int) $provinciaId : ($this->request->getGet('provincia_id') ? (int) $this->request->getGet('provincia_id') : null);
-        $provNombre = trim((string) $this->request->getGet('provincia'));
-        $search     = trim((string) ($this->request->getGet('q') ?? $this->request->getGet('buscar')));
-        $limit      = ($id !== null || $provNombre !== '') ? 0 : 100;
+        $provNombre = mb_substr(trim((string) $this->request->getGet('provincia')), 0, 80);
+        $search     = mb_substr(trim((string) ($this->request->getGet('q') ?? $this->request->getGet('buscar'))), 0, 80);
+        $limit      = ($id !== null || $provNombre !== '') ? 1000 : 100;
 
         return $this->response->setJSON((new LocalidadModel())->buscar($search, $id, $provNombre, $limit));
     }
 
     public function attemptRegister()
     {
+        if (trim((string) $this->request->getPost('website_url')) !== '') {
+            return redirect()->back()->withInput()->with('error', 'No se pudo procesar el registro. Intentá nuevamente.');
+        }
+
         if (!$this->validate($this->empresaRules(true))) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }

@@ -125,6 +125,38 @@ CREATE TABLE IF NOT EXISTS categorias_polimero (
     activo SMALLINT NOT NULL DEFAULT 1
 );
 
+CREATE TABLE IF NOT EXISTS auditoria_estados_lote (
+    id SERIAL PRIMARY KEY,
+    producto_id INTEGER NOT NULL,
+    usuario_id INTEGER NOT NULL,
+    estado_anterior VARCHAR(30) NOT NULL,
+    estado_nuevo VARCHAR(30) NOT NULL,
+    motivo VARCHAR(255) DEFAULT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS pagos (
+    id SERIAL PRIMARY KEY,
+    codigo_pago VARCHAR(30) NOT NULL UNIQUE,
+    transaccion_id INTEGER NOT NULL,
+    comprador_id INTEGER NOT NULL,
+    vendedor_id INTEGER NOT NULL,
+    mp_preference_id VARCHAR(120) DEFAULT NULL,
+    mp_payment_id VARCHAR(80) DEFAULT NULL,
+    mp_merchant_order_id VARCHAR(80) DEFAULT NULL,
+    referencia_externa VARCHAR(40) NOT NULL,
+    monto NUMERIC(12,2) NOT NULL,
+    moneda VARCHAR(10) NOT NULL DEFAULT 'ARS',
+    estado VARCHAR(30) NOT NULL DEFAULT 'iniciado',
+    mp_status VARCHAR(40) DEFAULT NULL,
+    mp_status_detail VARCHAR(100) DEFAULT NULL,
+    metodo_pago VARCHAR(60) DEFAULT NULL,
+    fecha_pago TIMESTAMP DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Usuarios iniciales
 INSERT INTO usuarios (id, nombre, email, password, cuit, telefono, rubro, ciudad, provincia, direccion, rol, estado, created_at, updated_at, ultimo_login) VALUES
 (1, 'Petroquímica Río Tercero S.A.', 'admin@materiax.com', '$2y$12$GSgxOxpOEIMf6piuA5Ss9uVNGSoyVARb7TgY7xr/RKiXf8lU9mUa6', '30-50284912-8', '+54 3571 42-1500', 'Petroquímica & Polímeros', 'Río Tercero', 'Córdoba', 'Parque Industrial Química Sur, Lote 12', 'empresa', 'activo', '2026-09-16 16:38:41', '2026-09-22 16:41:26', NULL),
@@ -157,3 +189,6 @@ SELECT setval(pg_get_serial_sequence('productos', 'id'), COALESCE((SELECT MAX(id
 SELECT setval(pg_get_serial_sequence('transacciones', 'id'), COALESCE((SELECT MAX(id) FROM transacciones), 1), true);
 SELECT setval(pg_get_serial_sequence('certificados_ambientales', 'id'), COALESCE((SELECT MAX(id) FROM certificados_ambientales), 1), true);
 SELECT setval(pg_get_serial_sequence('mensajes_negociacion', 'id'), COALESCE((SELECT MAX(id) FROM mensajes_negociacion), 1), true);
+SELECT setval(pg_get_serial_sequence('categorias_polimero', 'id'), COALESCE((SELECT MAX(id) FROM categorias_polimero), 1), true);
+SELECT setval(pg_get_serial_sequence('auditoria_estados_lote', 'id'), COALESCE((SELECT MAX(id) FROM auditoria_estados_lote), 1), true);
+SELECT setval(pg_get_serial_sequence('pagos', 'id'), COALESCE((SELECT MAX(id) FROM pagos), 1), true);

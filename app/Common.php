@@ -56,6 +56,31 @@ if (!function_exists('label_transaccion_estado')) {
     }
 }
 
+if (!function_exists('badge_pago_class')) {
+    function badge_pago_class(string $estado): string
+    {
+        return match ($estado) {
+            'aprobado'              => 'badge-success',
+            'iniciado', 'pendiente' => 'badge-warning',
+            'rechazado', 'cancelado'=> 'badge-danger',
+            default                 => 'badge-secondary',
+        };
+    }
+}
+
+if (!function_exists('label_pago_estado')) {
+    function label_pago_estado(string $estado): string
+    {
+        return [
+            'iniciado'  => 'Checkout Iniciado',
+            'aprobado'  => 'Pago Aprobado',
+            'pendiente' => 'Pendiente de Acreditación',
+            'rechazado' => 'Pago Rechazado',
+            'cancelado' => 'Cancelado',
+        ][$estado] ?? ucfirst($estado);
+    }
+}
+
 if (!function_exists('label_modalidad_retiro')) {
     function label_modalidad_retiro(string $modalidad): string
     {

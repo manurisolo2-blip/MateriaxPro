@@ -8,7 +8,7 @@ class PlantaModel extends Model
 {
     protected $table         = 'plantas_industriales';
     protected $allowedFields = [
-        'empresa_id', 'nombre_planta', 'direccion', 'localidad', 'provincia',
+        'empresa_id', 'localidad_id', 'nombre_planta', 'direccion', 'localidad', 'provincia',
         'coordenadas_gps', 'posee_bascula', 'capacidad_carga_camiones',
         'contacto_responsable', 'telefono_planta', 'activa',
     ];

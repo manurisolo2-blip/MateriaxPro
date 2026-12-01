@@ -3,8 +3,8 @@
 use CodeIgniter\Boot;
 use Config\Paths;
 
-@ini_set('session.gc_maxlifetime', '31536000');
-@ini_set('session.cookie_lifetime', '31536000');
+@ini_set('session.gc_maxlifetime', '28800');
+@ini_set('session.cookie_lifetime', '28800');
 
 // Verificar versión de PHP
 $minPhpVersion = '8.2';
