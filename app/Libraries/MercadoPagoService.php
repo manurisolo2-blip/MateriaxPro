@@ -84,10 +84,6 @@ class MercadoPagoService
             ];
         }
 
-        $payerEmail = trim($this->config->testPayerEmail) !== ''
-            ? trim($this->config->testPayerEmail)
-            : (string) ($trx['comprador_email'] ?? '');
-
         $request = [
             'items'                => $items,
             'back_urls'            => $backUrls,
@@ -95,11 +91,19 @@ class MercadoPagoService
             'statement_descriptor' => 'MATERIAX',
         ];
 
-        if ($payerEmail !== '') {
-            $request['payer'] = [
-                'name'  => (string) ($trx['comprador_nombre'] ?? 'Empresa Compradora'),
-                'email' => $payerEmail,
-            ];
+        // En entorno de prueba (MP_SANDBOX=true) no forzamos payer.email para evitar errores COW00
+        // cuando el comprador inicia sesión con una cuenta de prueba o paga como invitado con tarjeta de prueba.
+        if (!$this->config->sandbox) {
+            $payerEmail = trim($this->config->testPayerEmail) !== ''
+                ? trim($this->config->testPayerEmail)
+                : (string) ($trx['comprador_email'] ?? '');
+
+            if ($payerEmail !== '') {
+                $request['payer'] = [
+                    'name'  => (string) ($trx['comprador_nombre'] ?? 'Empresa Compradora'),
+                    'email' => $payerEmail,
+                ];
+            }
         }
 
         // Mercado Pago exige URLs HTTPS para auto_return y notification_url
@@ -113,7 +117,13 @@ class MercadoPagoService
         $client     = new PreferenceClient();
         $preference = $client->create($request);
 
-        $checkoutUrl = ($this->config->sandbox && !empty($preference->sandbox_init_point))
+        // Con credenciales de prueba APP_USR- (SDK v3), Mercado Pago recomienda usar init_point
+        // para mantener login y checkout en el mismo dominio y evitar errores COW00 de sandbox_init_point.
+        $useLegacySandboxUrl = $this->config->sandbox
+            && str_starts_with(trim($this->config->accessToken), 'TEST-')
+            && !empty($preference->sandbox_init_point);
+
+        $checkoutUrl = $useLegacySandboxUrl
             ? (string) $preference->sandbox_init_point
             : (string) ($preference->init_point ?: $preference->sandbox_init_point);
 
