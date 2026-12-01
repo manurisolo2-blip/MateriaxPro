@@ -333,9 +333,10 @@ class Pagos extends BaseController
 
     protected function aplicarCierrePorPagoAprobado(array $trx, int $actorUserId): void
     {
-        $now       = date('Y-m-d H:i:s');
-        $trxUpdate = ['estado' => 'completada', 'fecha_cierre' => $now];
-        if (empty($trx['fecha_acuerdo'])) {
+        $now               = date('Y-m-d H:i:s');
+        $teniaFechaAcuerdo = !empty($trx['fecha_acuerdo']);
+        $trxUpdate         = ['estado' => 'completada', 'fecha_cierre' => $now];
+        if (!$teniaFechaAcuerdo) {
             $trxUpdate['fecha_acuerdo'] = $now;
         }
         $this->transaccionModel->update((int) $trx['id'], $trxUpdate);
@@ -343,15 +344,82 @@ class Pagos extends BaseController
         $producto = $this->productoModel->find((int) $trx['producto_id']);
         if ($producto && ($producto['estado'] ?? '') !== 'Vendido') {
             $estadoAnterior = (string) ($producto['estado'] ?? 'Disponible');
-            $this->productoModel->update((int) $producto['id'], ['estado' => 'Vendido']);
-            $this->auditoriaModel->registrarCambio(
-                (int) $producto['id'],
-                $actorUserId,
-                $estadoAnterior,
-                'Vendido',
-                "Pago aprobado en Mercado Pago para operación {$trx['codigo_operacion']}",
-                $this->request?->getIPAddress()
-            );
+            $hasDispCol     = $this->productoModel->db->fieldExists('cantidad_disp_kg', 'productos');
+            $otrasAprobadas = $this->transaccionModel
+                ->where('producto_id', (int) $producto['id'])
+                ->where('estado', 'aprobada')
+                ->where('id !=', (int) $trx['id'])
+                ->countAllResults();
+
+            if ($estadoAnterior === 'Reservado') {
+                if ($otrasAprobadas === 0) {
+                    $prodUpdate = ['estado' => 'Vendido'];
+                    if ($hasDispCol) {
+                        $prodUpdate['cantidad_disp_kg'] = 0;
+                    }
+                    $this->productoModel->update((int) $producto['id'], $prodUpdate);
+                    $this->auditoriaModel->registrarCambio(
+                        (int) $producto['id'],
+                        $actorUserId,
+                        $estadoAnterior,
+                        'Vendido',
+                        "Pago aprobado en Mercado Pago para operación {$trx['codigo_operacion']}",
+                        $this->request?->getIPAddress()
+                    );
+                } else {
+                    $this->auditoriaModel->registrarCambio(
+                        (int) $producto['id'],
+                        $actorUserId,
+                        $estadoAnterior,
+                        'Reservado',
+                        "Pago aprobado en Mercado Pago para {$trx['codigo_operacion']}; restan operaciones aprobadas pendientes de pago",
+                        $this->request?->getIPAddress()
+                    );
+                }
+            } elseif ($estadoAnterior === 'Disponible' && $teniaFechaAcuerdo) {
+                $this->auditoriaModel->registrarCambio(
+                    (int) $producto['id'],
+                    $actorUserId,
+                    'Disponible',
+                    'Disponible',
+                    'Pago aprobado en Mercado Pago por ' . format_kg($trx['cantidad_kg'] ?? 0) . " ({$trx['codigo_operacion']}). Remanente disponible: " . format_kg($producto['cantidad_kg'] ?? 0),
+                    $this->request?->getIPAddress()
+                );
+            } else {
+                $stockActual = round((float) ($producto['cantidad_kg'] ?? 0), 2);
+                $vendidoKg   = round((float) ($trx['cantidad_kg'] ?? 0), 2);
+                $restante    = round($stockActual - $vendidoKg, 2);
+
+                if ($restante > 0.009) {
+                    $prodUpdate = ['cantidad_kg' => $restante, 'estado' => 'Disponible'];
+                    if ($hasDispCol) {
+                        $prodUpdate['cantidad_disp_kg'] = $restante;
+                    }
+                    $this->productoModel->update((int) $producto['id'], $prodUpdate);
+                    $this->auditoriaModel->registrarCambio(
+                        (int) $producto['id'],
+                        $actorUserId,
+                        $estadoAnterior,
+                        'Disponible',
+                        'Pago aprobado en Mercado Pago por ' . format_kg($vendidoKg) . " ({$trx['codigo_operacion']}). Remanente disponible: " . format_kg($restante),
+                        $this->request?->getIPAddress()
+                    );
+                } else {
+                    $prodUpdate = ['estado' => 'Vendido'];
+                    if ($hasDispCol) {
+                        $prodUpdate['cantidad_disp_kg'] = 0;
+                    }
+                    $this->productoModel->update((int) $producto['id'], $prodUpdate);
+                    $this->auditoriaModel->registrarCambio(
+                        (int) $producto['id'],
+                        $actorUserId,
+                        $estadoAnterior,
+                        'Vendido',
+                        "Pago aprobado en Mercado Pago para operación {$trx['codigo_operacion']}",
+                        $this->request?->getIPAddress()
+                    );
+                }
+            }
         }
 
         $this->certificadoModel->emitirParaTransaccion(

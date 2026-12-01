@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Controllers\Pagos;
+use App\Controllers\{Pagos, Solicitudes};
 use App\Filters\{AdminFilter, AuthFilter};
 use App\Libraries\MercadoPagoService;
 use App\Models\{AuditoriaLoteModel, CategoriaPolimeroModel, CertificadoModel, PagoModel, ProductoModel, TransaccionModel};
@@ -116,7 +116,8 @@ final class HitoFinalMercadoPagoTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        $_GET = [];
+        $_GET  = [];
+        $_POST = [];
         Services::reset(true);
         parent::tearDown();
     }
@@ -277,6 +278,94 @@ final class HitoFinalMercadoPagoTest extends CIUnitTestCase
         $this->assertSame(1850.0, (float) $cert['co2_evitado_kg']);
     }
 
+    public function testVentaParcialDescuentaStockYMantieneSobranteDisponibleHastaAgotarlo(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->table('transacciones')->where('id', 50)->delete();
+        $this->db->table('transacciones')->insertBatch([
+            [
+                'id' => 51, 'codigo_operacion' => 'TRX-2026-PAR400', 'producto_id' => 10,
+                'comprador_id' => 2, 'vendedor_id' => 1, 'cantidad_kg' => 400,
+                'precio_unitario_pactado' => 1200, 'subtotal' => 480000, 'costo_flete' => 0,
+                'monto_total' => 480000, 'modalidad_retiro' => 'retiro_comprador_planta',
+                'estado' => 'solicitada', 'fecha_solicitud' => $now,
+            ],
+            [
+                'id' => 52, 'codigo_operacion' => 'TRX-2026-EXCED700', 'producto_id' => 10,
+                'comprador_id' => 2, 'vendedor_id' => 1, 'cantidad_kg' => 700,
+                'precio_unitario_pactado' => 1200, 'subtotal' => 840000, 'costo_flete' => 0,
+                'monto_total' => 840000, 'modalidad_retiro' => 'retiro_comprador_planta',
+                'estado' => 'solicitada', 'fecha_solicitud' => $now,
+            ],
+        ]);
+
+        // 1. Vendedor aprueba 400 kg de un lote de 1000 kg -> quedan 600 kg Disponibles
+        session()->set(['user_id' => 1, 'isLoggedIn' => true, 'rol' => 'empresa']);
+        $_POST  = ['accion' => 'aceptar'];
+        $reqAcc = Services::request()->setGlobal('post', $_POST);
+        $this->buildSolicitudesController($reqAcc)->responder(51);
+
+        $trx51 = (new TransaccionModel($this->db))->find(51);
+        $this->assertSame('aprobada', $trx51['estado']);
+        $this->assertNotEmpty($trx51['fecha_acuerdo']);
+
+        $prodAfter400 = (new ProductoModel($this->db))->find(10);
+        $this->assertSame('Disponible', $prodAfter400['estado']);
+        $this->assertSame(600.0, (float) $prodAfter400['cantidad_kg']);
+
+        // 2. No se puede aprobar una solicitud de 700 kg cuando solo quedan 600 kg
+        $reqExceed = Services::request()->setGlobal('post', ['accion' => 'aceptar']);
+        $this->buildSolicitudesController($reqExceed)->responder(52);
+        $this->assertSame('solicitada', (new TransaccionModel($this->db))->find(52)['estado']);
+        $this->assertSame(600.0, (float) (new ProductoModel($this->db))->find(10)['cantidad_kg']);
+
+        // 3. Comprador paga los 400 kg -> tx 51 completada, certificado por 400 kg, sobrante de 600 kg sigue Disponible
+        session()->set(['user_id' => 2, 'isLoggedIn' => true, 'rol' => 'empresa']);
+        $mockMp = $this->createMock(MercadoPagoService::class);
+        $mockMp->method('isConfigured')->willReturn(true);
+        $mockMp->method('consultarPago')->willReturnCallback(static function ($paymentId) {
+            return match ((string) $paymentId) {
+                '9101' => ['id' => '9101', 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'visa', 'transaction_amount' => 480000.0, 'external_reference' => 'TRX-2026-PAR400'],
+                '9102' => ['id' => '9102', 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'visa', 'transaction_amount' => 720000.0, 'external_reference' => 'TRX-2026-REM600'],
+                default => null,
+            };
+        });
+
+        $_GET   = ['payment_id' => '9101', 'status' => 'approved'];
+        $reqPay = Services::request()->setGlobal('get', $_GET);
+        $this->buildPagosController($mockMp, $reqPay)->aprobado(51);
+
+        $this->assertSame('completada', (new TransaccionModel($this->db))->find(51)['estado']);
+        $cert51 = (new CertificadoModel($this->db))->where('transaccion_id', 51)->first();
+        $this->assertNotNull($cert51);
+        $this->assertSame(400.0, (float) $cert51['kg_recuperados']);
+
+        $prodAfterPay400 = (new ProductoModel($this->db))->find(10);
+        $this->assertSame('Disponible', $prodAfterPay400['estado']);
+        $this->assertSame(600.0, (float) $prodAfterPay400['cantidad_kg']);
+
+        // 4. Se solicitan y aprueban los 600 kg sobrantes -> pasa a Reservado y al pagar pasa a Vendido
+        $this->db->table('transacciones')->insert([
+            'id' => 53, 'codigo_operacion' => 'TRX-2026-REM600', 'producto_id' => 10,
+            'comprador_id' => 2, 'vendedor_id' => 1, 'cantidad_kg' => 600,
+            'precio_unitario_pactado' => 1200, 'subtotal' => 720000, 'costo_flete' => 0,
+            'monto_total' => 720000, 'modalidad_retiro' => 'retiro_comprador_planta',
+            'estado' => 'solicitada', 'fecha_solicitud' => $now,
+        ]);
+
+        session()->set(['user_id' => 1, 'isLoggedIn' => true, 'rol' => 'empresa']);
+        $reqRem = Services::request()->setGlobal('post', ['accion' => 'aceptar']);
+        $this->buildSolicitudesController($reqRem)->responder(53);
+        $this->assertSame('Reservado', (new ProductoModel($this->db))->find(10)['estado']);
+
+        session()->set(['user_id' => 2, 'isLoggedIn' => true, 'rol' => 'empresa']);
+        $_GET    = ['payment_id' => '9102', 'status' => 'approved'];
+        $reqPay2 = Services::request()->setGlobal('get', $_GET);
+        $this->buildPagosController($mockMp, $reqPay2)->aprobado(53);
+        $this->assertSame('completada', (new TransaccionModel($this->db))->find(53)['estado']);
+        $this->assertSame('Vendido', (new ProductoModel($this->db))->find(10)['estado']);
+    }
+
     public function testCategoriasPolimeroYModelosConectados(): void
     {
         $catModel = new CategoriaPolimeroModel($this->db);
@@ -295,6 +384,21 @@ final class HitoFinalMercadoPagoTest extends CIUnitTestCase
         $this->setPrivateProperty($controller, 'certificadoModel', new CertificadoModel($this->db));
         $this->setPrivateProperty($controller, 'auditoriaModel', new AuditoriaLoteModel($this->db));
         $this->setPrivateProperty($controller, 'mpService', $mpService);
+        $controller->initController($request ?? Services::request(), Services::response(), Services::logger());
+
+        return $controller;
+    }
+
+    private function buildSolicitudesController(?IncomingRequest $request = null): Solicitudes
+    {
+        $controller = new Solicitudes();
+        $this->setPrivateProperty($controller, 'transaccionModel', new TransaccionModel($this->db));
+        $this->setPrivateProperty($controller, 'productoModel', new ProductoModel($this->db));
+        $this->setPrivateProperty($controller, 'userModel', new \App\Models\UserModel($this->db));
+        $this->setPrivateProperty($controller, 'certificadoModel', new CertificadoModel($this->db));
+        $this->setPrivateProperty($controller, 'mensajeModel', new \App\Models\MensajeModel($this->db));
+        $this->setPrivateProperty($controller, 'pagoModel', new PagoModel($this->db));
+        $this->setPrivateProperty($controller, 'auditoriaModel', new AuditoriaLoteModel($this->db));
         $controller->initController($request ?? Services::request(), Services::response(), Services::logger());
 
         return $controller;

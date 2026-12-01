@@ -9,7 +9,7 @@ class ProductoModel extends Model
     protected $table         = 'productos';
     protected $allowedFields = [
         'user_id', 'planta_id', 'categoria_id', 'nombre', 'tipo_polimero',
-        'cantidad_kg', 'precio_unitario', 'ubicacion', 'descripcion', 'estado',
+        'cantidad_kg', 'cantidad_disp_kg', 'precio_unitario', 'ubicacion', 'descripcion', 'estado',
     ];
     protected $useTimestamps = true;
 

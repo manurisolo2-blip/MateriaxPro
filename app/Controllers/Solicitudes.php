@@ -196,14 +196,58 @@ class Solicitudes extends BaseController
                 return redirect()->to(site_url("solicitudes/ver/{$id}"))
                     ->with('error', "No se puede aprobar esta solicitud porque el lote ya no se encuentra disponible (Estado actual: {$estadoLote}).");
             }
+
+            $stockActual        = round((float) ($prodActual['cantidad_kg'] ?? 0), 2);
+            $cantidadSolicitada = round((float) ($trx['cantidad_kg'] ?? 0), 2);
+            if ($cantidadSolicitada <= 0 || $cantidadSolicitada > ($stockActual + 0.009)) {
+                return redirect()->to(site_url("solicitudes/ver/{$id}"))
+                    ->with('error', 'No se puede aprobar esta solicitud porque el volumen solicitado (' . format_kg($cantidadSolicitada) . ') supera el stock disponible actual del lote (' . format_kg($stockActual) . ').');
+            }
+
+            $restante   = round($stockActual - $cantidadSolicitada, 2);
+            $hasDispCol = $this->productoModel->db->fieldExists('cantidad_disp_kg', 'productos');
+
             $this->transaccionModel->update($id, ['estado' => 'aprobada', 'fecha_acuerdo' => date('Y-m-d H:i:s')]);
-            $this->productoModel->update($trx['producto_id'], ['estado' => 'Reservado']);
+
+            if ($restante > 0.009) {
+                $prodUpdate = ['cantidad_kg' => $restante, 'estado' => 'Disponible'];
+                if ($hasDispCol) {
+                    $prodUpdate['cantidad_disp_kg'] = $restante;
+                }
+                $this->productoModel->update($trx['producto_id'], $prodUpdate);
+                $this->auditoriaModel->registrarCambio(
+                    (int) $trx['producto_id'],
+                    $this->userId(),
+                    (string) ($prodActual['estado'] ?? 'Disponible'),
+                    'Disponible',
+                    "Solicitud {$trx['codigo_operacion']} aprobada por " . format_kg($cantidadSolicitada) . '. Remanente disponible: ' . format_kg($restante),
+                    $this->request?->getIPAddress()
+                );
+
+                $cert = $this->certificadoModel->emitirParaTransaccion(
+                    array_merge($trx, ['estado' => 'aprobada']),
+                    $prodActual
+                );
+
+                $mensaje = "¡Solicitud {$trx['codigo_operacion']} ACEPTADA por " . format_kg($cantidadSolicitada) . '! Quedan ' . format_kg($restante) . ' disponibles en el lote para nuevas ofertas' . (
+                    $cert
+                        ? " y se emitió el Certificado de Huella Verde ({$cert['codigo_certificado']})."
+                        : '.'
+                );
+                return redirect()->to(site_url("solicitudes/ver/{$id}"))->with('success', $mensaje);
+            }
+
+            $prodUpdate = ['estado' => 'Reservado'];
+            if ($hasDispCol) {
+                $prodUpdate['cantidad_disp_kg'] = 0;
+            }
+            $this->productoModel->update($trx['producto_id'], $prodUpdate);
             $this->auditoriaModel->registrarCambio(
                 (int) $trx['producto_id'],
                 $this->userId(),
                 (string) ($prodActual['estado'] ?? 'Disponible'),
                 'Reservado',
-                "Solicitud {$trx['codigo_operacion']} aprobada por el vendedor",
+                "Solicitud {$trx['codigo_operacion']} aprobada por el total disponible (" . format_kg($cantidadSolicitada) . ')',
                 $this->request?->getIPAddress()
             );
 
