@@ -51,7 +51,7 @@
                             <td class="text-sec"><?= date('d/m/Y H:i', strtotime($s['fecha_solicitud'])) ?></td>
                             <td style="text-align:right;white-space:nowrap;">
                                 <a href="<?= site_url('solicitudes/ver/' . $s['id']) ?>" class="btn btn-secondary btn-sm">Ver</a>
-                                <?php if (!$recibidas && in_array($s['estado'], ['solicitada', 'aprobada'], true) && ($pagoTrx['estado'] ?? '') !== 'aprobado'): ?>
+                                <?php if (!$recibidas && $s['estado'] === 'aprobada' && ($pagoTrx['estado'] ?? '') !== 'aprobado'): ?>
                                     <form action="<?= site_url('pagos/iniciar/' . $s['id']) ?>" method="POST" style="display:inline;">
                                         <?= csrf_field() ?>
                                         <button type="submit" class="btn btn-primary btn-sm">Pagar</button>

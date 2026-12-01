@@ -63,9 +63,12 @@ class Pagos extends BaseController
                 ->with('error', 'Solo la empresa compradora titular de la operación puede iniciar el pago.');
         }
 
-        if (!in_array($trx['estado'], ['solicitada', 'aprobada'], true)) {
+        if ($trx['estado'] !== 'aprobada') {
+            $mensajeEstado = $trx['estado'] === 'solicitada'
+                ? 'El vendedor debe confirmar y aprobar la solicitud antes de habilitar el pago.'
+                : "Esta operación no admite pagos en su estado actual ({$trx['estado']}).";
             return redirect()->to(site_url("solicitudes/ver/{$trx['id']}"))
-                ->with('error', "Esta operación no admite pagos en su estado actual ({$trx['estado']}).");
+                ->with('error', $mensajeEstado);
         }
 
         if ($this->pagoModel->tienePagoAprobado((int) $trx['id'])) {

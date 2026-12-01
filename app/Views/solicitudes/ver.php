@@ -100,14 +100,14 @@ $backUrl = !empty($esVendedor) ? site_url('solicitudes/recibidas') : site_url('s
             </p>
             <div class="flex-row">
                 <a href="<?= site_url('pagos/ver/' . $ultimoPago['id']) ?>" class="btn btn-secondary btn-sm">Ver Comprobante de Pago</a>
-                <?php if (!empty($esComprador) && $ultimoPago['estado'] !== 'aprobado' && in_array($estado, ['solicitada', 'aprobada'], true)): ?>
+                <?php if (!empty($esComprador) && $ultimoPago['estado'] !== 'aprobado' && $estado === 'aprobada'): ?>
                     <form action="<?= site_url('pagos/iniciar/' . $tx['id']) ?>" method="POST">
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-primary btn-sm">Pagar con Mercado Pago</button>
                     </form>
                 <?php endif; ?>
             </div>
-        <?php elseif (!empty($esComprador) && in_array($estado, ['solicitada', 'aprobada'], true)): ?>
+        <?php elseif (!empty($esComprador) && $estado === 'aprobada'): ?>
             <p class="text-sec">Aboná el monto total de esta operación (<?= format_precio($tx['monto_total']) ?>) de forma segura a través del checkout de Mercado Pago.</p>
             <div>
                 <form action="<?= site_url('pagos/iniciar/' . $tx['id']) ?>" method="POST">
@@ -115,6 +115,10 @@ $backUrl = !empty($esVendedor) ? site_url('solicitudes/recibidas') : site_url('s
                     <button type="submit" class="btn btn-primary">Pagar con Mercado Pago</button>
                 </form>
             </div>
+        <?php elseif ($estado === 'solicitada'): ?>
+            <p class="text-muted"><?= !empty($esComprador)
+                ? 'El botón de pago se habilitará una vez que el vendedor confirme y apruebe esta solicitud.'
+                : 'Confirmá y aprobá esta solicitud para habilitar el pago al comprador.' ?></p>
         <?php else: ?>
             <p class="text-muted">Todavía no se registraron pagos para esta operación.</p>
         <?php endif; ?>

@@ -161,6 +161,37 @@ final class HitoFinalMercadoPagoTest extends CIUnitTestCase
         $this->assertInstanceOf(RedirectResponse::class, $respDiag);
     }
 
+    public function testNoPermiteIniciarPagoAntesDeAprobacionDelVendedor(): void
+    {
+        $this->db->table('transacciones')->where('id', 50)->update(['estado' => 'solicitada']);
+        session()->set(['user_id' => 2, 'isLoggedIn' => true, 'rol' => 'empresa']);
+
+        $mockMp = $this->createMock(MercadoPagoService::class);
+        $mockMp->method('isConfigured')->willReturn(true);
+        $mockMp->expects($this->never())->method('crearPreferencia');
+
+        $controller = $this->buildPagosController($mockMp);
+        $resp       = $controller->iniciar(50);
+
+        $this->assertInstanceOf(RedirectResponse::class, $resp);
+        $this->assertStringContainsString('solicitudes/ver/50', $resp->getHeaderLine('Location'));
+        $this->assertNull((new PagoModel($this->db))->getUltimoPagoTransaccion(50));
+
+        $txSolicitada = $this->db->table('transacciones')->where('id', 50)->get()->getRowArray();
+        $html         = view('solicitudes/ver', [
+            'tx'          => $txSolicitada,
+            'esVendedor'  => false,
+            'esComprador' => true,
+            'userId'      => 2,
+            'receptorId'  => 1,
+            'certificado' => null,
+            'ultimoPago'  => null,
+            'mensajes'    => [],
+        ]);
+        $this->assertStringNotContainsString('pagos/iniciar', $html);
+        $this->assertStringContainsString('El botón de pago se habilitará una vez que el vendedor confirme y apruebe esta solicitud.', $html);
+    }
+
     public function testIniciarPagoCreaPreferenciaYRegistraEnBaseDeDatos(): void
     {
         session()->set(['user_id' => 2, 'isLoggedIn' => true, 'rol' => 'empresa']);

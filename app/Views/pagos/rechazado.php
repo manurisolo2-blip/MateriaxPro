@@ -31,7 +31,7 @@
             </div>
 
             <div class="flex-row">
-                <?php if (!empty($esComprador) && in_array($tx['estado'] ?? '', ['solicitada', 'aprobada'], true)): ?>
+                <?php if (!empty($esComprador) && ($tx['estado'] ?? '') === 'aprobada'): ?>
                     <form action="<?= site_url('pagos/iniciar/' . ($tx['id'] ?? 0)) ?>" method="POST">
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-primary">Reintentar Pago con Mercado Pago</button>

@@ -91,7 +91,7 @@
                                 <td class="text-mono text-muted"><?= esc($p['mp_payment_id'] ?: ($p['mp_preference_id'] ?: '—')) ?></td>
                                 <td style="text-align:right;white-space:nowrap;">
                                     <a href="<?= site_url('pagos/ver/' . $p['id']) ?>" class="btn btn-secondary btn-sm">Comprobante</a>
-                                    <?php if ($esComprador && in_array($p['estado'], ['iniciado', 'rechazado', 'pendiente'], true) && in_array($p['transaccion_estado'] ?? '', ['solicitada', 'aprobada'], true)): ?>
+                                    <?php if ($esComprador && in_array($p['estado'], ['iniciado', 'rechazado', 'pendiente'], true) && ($p['transaccion_estado'] ?? '') === 'aprobada'): ?>
                                         <form action="<?= site_url('pagos/iniciar/' . $p['transaccion_id']) ?>" method="POST" style="display:inline;">
                                             <?= csrf_field() ?>
                                             <button type="submit" class="btn btn-primary btn-sm">Pagar</button>

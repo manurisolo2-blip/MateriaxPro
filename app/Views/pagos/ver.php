@@ -65,7 +65,7 @@
         <p><strong>Detalle de Estado:</strong> <?= esc($pago['mp_status_detail'] ?: '—') ?></p>
     </div>
 
-    <?php if (!empty($esComprador) && in_array($pago['estado'], ['iniciado', 'rechazado', 'pendiente'], true) && in_array($pago['transaccion_estado'] ?? '', ['solicitada', 'aprobada'], true)): ?>
+    <?php if (!empty($esComprador) && in_array($pago['estado'], ['iniciado', 'rechazado', 'pendiente'], true) && ($pago['transaccion_estado'] ?? '') === 'aprobada'): ?>
         <div>
             <form action="<?= site_url('pagos/iniciar/' . $pago['transaccion_id']) ?>" method="POST">
                 <?= csrf_field() ?>
